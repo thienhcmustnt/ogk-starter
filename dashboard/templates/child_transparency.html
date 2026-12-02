@@ -6,33 +6,99 @@
   <title>OGK — Góc minh bạch dành cho em</title>
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-sky-50 text-slate-800 min-h-screen">
-  <main class="max-w-3xl mx-auto px-4 py-6 space-y-5">
-    <div class="bg-white rounded-2xl shadow-sm p-6 border-l-4 border-sky-500 flex flex-wrap justify-between items-center gap-3">
-      <div>
-        <h1 class="text-xl sm:text-2xl font-bold text-sky-700">Chào em! OGK là người bạn đồng hành</h1>
-        <p class="mt-1 text-sm text-slate-600">
-          Mọi thứ đều rõ ràng — em luôn xem được chính xác những gì ba mẹ xem (NT1 & NT5).
-        </p>
+<body class="bg-gradient-to-b from-sky-50 via-white to-emerald-50 text-slate-800 min-h-screen">
+  <main class="max-w-3xl mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-4 sm:space-y-5">
+
+    <!-- Friendly Hero Header with Companion SVG Mascot -->
+    <header class="bg-white rounded-2xl shadow-sm p-4 sm:p-6 border-l-4 border-sky-500 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <!-- Friendly Companion Shield Mascot SVG -->
+        <div class="shrink-0 w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-sky-100 flex items-center justify-center" aria-hidden="true">
+          <svg viewBox="0 0 64 64" class="w-11 h-11">
+            <path d="M32 6 L52 14 V30 C52 44 43 54 32 58 C21 54 12 44 12 30 V14 Z" fill="#0284c7" />
+            <path d="M32 10 L48 16.5 V30 C48 41 40.5 49.5 32 53 C23.5 49.5 16 41 16 30 V16.5 Z" fill="#e0f2fe" />
+            <circle cx="25" cy="29" r="4" fill="#0f172a" />
+            <circle cx="39" cy="29" r="4" fill="#0f172a" />
+            <circle cx="26.2" cy="27.8" r="1.4" fill="#ffffff" />
+            <circle cx="40.2" cy="27.8" r="1.4" fill="#ffffff" />
+            <path d="M25 38 Q32 44 39 38" fill="none" stroke="#0284c7" stroke-width="3" stroke-linecap="round" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-2xl font-bold text-sky-700">Chào em! OGK là người bạn đồng hành</h1>
+          <p class="mt-0.5 text-xs sm:text-sm text-slate-600">
+            Mọi thứ đều công khai và rõ ràng — em luôn xem được chính xác những gì ba mẹ xem (NT1 &amp; NT5).
+          </p>
+        </div>
       </div>
-      <a href="/" class="text-xs bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg">Trang Phụ huynh</a>
-    </div>
+      <a href="/" class="self-start sm:self-center text-xs bg-slate-100 hover:bg-slate-200 px-3.5 py-2 rounded-xl font-medium whitespace-nowrap">
+        Trang Phụ huynh
+      </a>
+    </header>
+
+    <!-- 20-20-20 Eye Care Reminder Banner + Interactive Kid Timer -->
+    <section class="bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-2xl shadow-sm p-4 sm:p-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-start gap-3">
+          <div class="shrink-0 w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center" aria-hidden="true">
+            <svg viewBox="0 0 64 64" class="w-9 h-9">
+              <ellipse cx="32" cy="32" rx="24" ry="15" fill="#ffffff" />
+              <circle cx="32" cy="32" r="9" fill="#0d9488" />
+              <circle cx="32" cy="32" r="4.5" fill="#0f172a" />
+              <circle cx="34.5" cy="29.5" r="2" fill="#ffffff" />
+              <path d="M10 20 Q32 8 54 20" fill="none" stroke="#a7f3d0" stroke-width="3" stroke-linecap="round" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="bg-white/20 text-[11px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wide">Quy tắc bảo vệ mắt 20-20-20</span>
+            </div>
+            <h2 class="font-bold text-base sm:text-lg mt-1">Nhớ cho đôi mắt nghỉ ngơi nhé em!</h2>
+            <p class="text-xs sm:text-sm text-emerald-50 mt-0.5 leading-relaxed">
+              Cứ mỗi <strong>20 phút</strong> nhìn màn hình, em hãy nhìn ra xa khoảng <strong>6 mét</strong> (cây xanh ngoài cửa sổ) trong <strong>20 giây</strong> để mắt không bị mỏi nhé.
+            </p>
+          </div>
+        </div>
+        <div class="bg-white/15 backdrop-blur rounded-xl p-3 sm:min-w-[215px] text-center space-y-2 shrink-0">
+          <p id="eye-timer-label" class="text-[11px] font-medium text-emerald-50">Đồng hồ nhắc nghỉ mắt</p>
+          <p id="eye-timer-display" class="text-2xl font-mono font-extrabold tracking-wider">20:00</p>
+          <div class="w-full h-1.5 bg-white/25 rounded-full overflow-hidden">
+            <div id="eye-timer-bar" class="h-full bg-amber-300 transition-all duration-500" style="width: 100%"></div>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 text-xs">
+            <button type="button" onclick="startEyeStudyTimer()" class="bg-white text-emerald-700 hover:bg-emerald-50 font-semibold py-1.5 px-2 rounded-lg">
+              Học 20p
+            </button>
+            <button type="button" onclick="startEyeRestTimer()" class="bg-amber-300 text-slate-900 hover:bg-amber-200 font-semibold py-1.5 px-2 rounded-lg">
+              Nghỉ 20s
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
 
     <!-- NT1 & NT2 Elementary-school transparency card -->
-    <section class="bg-white rounded-2xl shadow-sm p-6 space-y-3">
-      <h2 class="text-lg font-bold text-emerald-700">Ứng dụng này ghi nhận gì về em?</h2>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-        <div class="bg-emerald-50 p-4 rounded-xl">
-          <h3 class="font-semibold text-emerald-800 mb-1">Có ghi nhận (để tính giờ học & chơi):</h3>
-          <ul class="list-disc pl-5 space-y-1">
+    <section class="bg-white rounded-2xl shadow-sm p-4 sm:p-6 space-y-3 border border-slate-100">
+      <div class="flex items-center gap-2.5">
+        <span class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0" aria-hidden="true">
+          <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </span>
+        <h2 class="text-base sm:text-lg font-bold text-emerald-700">Ứng dụng này ghi nhận gì về em?</h2>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 text-xs sm:text-sm">
+        <div class="bg-emerald-50 p-4 rounded-xl border border-emerald-100">
+          <h3 class="font-semibold text-emerald-800 mb-1.5">Có ghi nhận (như đồng hồ bấm giờ):</h3>
+          <ul class="list-disc pl-5 space-y-1 text-slate-700">
             <li>Tên ứng dụng em mở (ví dụ: <code>chrome.exe</code>)</li>
             <li>Tên trang web chính (ví dụ: <code>olm.vn</code>)</li>
-            <li>Em dùng trong bao nhiêu phút</li>
+            <li>Em dùng trong bao nhiêu phút mỗi ngày</li>
           </ul>
         </div>
-        <div class="bg-rose-50 p-4 rounded-xl">
-          <h3 class="font-semibold text-rose-800 mb-1">Tuyệt đối KHÔNG ghi nhận:</h3>
-          <ul class="list-disc pl-5 space-y-1">
+        <div class="bg-rose-50 p-4 rounded-xl border border-rose-100">
+          <h3 class="font-semibold text-rose-800 mb-1.5">Tuyệt đối KHÔNG ghi nhận:</h3>
+          <ul class="list-disc pl-5 space-y-1 text-slate-700">
             <li>Không đọc tin nhắn, email hay bài tập của em</li>
             <li>Không chụp ảnh màn hình máy tính</li>
             <li>Không ghi lại những phím em gõ</li>
@@ -42,67 +108,157 @@
       </div>
     </section>
 
-    <!-- Child-view login / live transparent view (Starter for Member B) -->
-    <section id="child-login-box" class="bg-white rounded-2xl shadow-sm p-6">
+    <!-- Child-view login -->
+    <section id="child-login-box" class="bg-white rounded-2xl shadow-sm p-4 sm:p-6 border border-slate-100">
       <h2 class="text-base font-bold text-sky-800 mb-2">Đăng nhập để xem "Hôm nay em đã dùng gì"</h2>
-      <form id="child-login-form" class="flex flex-wrap gap-2 text-sm">
-        <input id="c-email" type="email" value="child@ogk.local" class="flex-1 min-w-[180px] border rounded-lg px-3 py-2" required />
-        <input id="c-password" type="password" value="ChildView2026!" class="flex-1 min-w-[160px] border rounded-lg px-3 py-2" required />
-        <button type="submit" class="bg-sky-600 hover:bg-sky-700 text-white font-semibold px-4 py-2 rounded-lg">Xem báo cáo</button>
+      <p class="text-xs text-slate-500 mb-3">Tài khoản minh bạch của Bé Minh đã điền sẵn để em kiểm tra ngay.</p>
+      <form id="child-login-form" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 text-sm">
+        <input id="c-email" type="email" value="child@ogk.local" class="sm:col-span-5 border rounded-xl px-3 py-2.5" required />
+        <input id="c-password" type="password" value="ChildView2026!" class="sm:col-span-4 border rounded-xl px-3 py-2.5" required />
+        <button type="submit" class="sm:col-span-3 bg-sky-600 hover:bg-sky-700 text-white font-semibold px-4 py-2.5 rounded-xl">
+          Xem báo cáo
+        </button>
       </form>
       <p id="c-msg" class="text-xs text-rose-600 mt-2"></p>
     </section>
 
-    <section id="child-live-section" class="hidden space-y-5">
-      <div class="bg-white rounded-2xl shadow-sm p-6 space-y-3">
-        <div class="flex justify-between items-center">
-          <h2 id="child-greeting" class="text-lg font-bold text-sky-700"></h2>
-          <button onclick="childLogout()" class="text-xs bg-slate-100 px-3 py-1 rounded-lg">Đăng xuất</button>
+    <!-- Live Child Portal -->
+    <section id="child-live-section" class="hidden space-y-4 sm:space-y-5">
+      <div class="bg-white rounded-2xl shadow-sm p-4 sm:p-6 space-y-4 border border-slate-100">
+        <div class="flex flex-wrap justify-between items-center gap-2">
+          <h2 id="child-greeting" class="text-base sm:text-lg font-bold text-sky-700"></h2>
+          <div class="flex gap-2">
+            <button onclick="refreshChildPortal()" class="text-xs bg-sky-50 hover:bg-sky-100 text-sky-700 px-3 py-1.5 rounded-lg font-medium">Làm mới</button>
+            <button onclick="childLogout()" class="text-xs bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg">Đăng xuất</button>
+          </div>
         </div>
-        <p id="child-stats" class="text-sm text-slate-700"></p>
-        <div id="child-top-items" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs"></div>
+        <p id="child-stats" class="text-xs sm:text-sm text-slate-700 bg-sky-50/70 rounded-xl p-3 border border-sky-100"></p>
+        <div id="child-top-items" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm"></div>
       </div>
 
-      <!-- NT3 Child voice form -->
-      <div class="bg-white rounded-2xl shadow-sm p-6 space-y-3">
-        <h2 class="text-base font-bold text-indigo-700">Gửi lời nhắn cho ba mẹ (NT3)</h2>
-        <form id="child-req-form" class="space-y-2 text-sm">
-          <div class="flex flex-wrap gap-2">
-            <select id="req-type" class="border rounded-lg px-3 py-2">
+      <!-- NT3 Child voice form + Parent Responses -->
+      <div class="bg-white rounded-2xl shadow-sm p-4 sm:p-6 space-y-4 border border-slate-100">
+        <div>
+          <h2 class="text-base font-bold text-indigo-700">Gửi lời nhắn cho ba mẹ (NT3)</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Em có thể xin thêm giờ làm bài hoặc báo nếu thấy trang học bị chặn nhầm.</p>
+        </div>
+        <form id="child-req-form" class="space-y-2.5 text-sm">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <select id="req-type" class="border rounded-xl px-3 py-2.5 bg-white">
               <option value="unlock_request">Xin thêm 15 phút</option>
               <option value="false_positive_report">Báo trang học bị chặn nhầm</option>
             </select>
-            <input id="req-subject" type="text" value="daily_quota" placeholder="VD: daily_quota hoặc olm.vn" class="flex-1 border rounded-lg px-3 py-2" required />
+            <input id="req-subject" type="text" value="daily_quota" placeholder="VD: daily_quota hoặc olm.vn" class="border rounded-xl px-3 py-2.5" required />
           </div>
-          <input id="req-message" type="text" placeholder="Em viết lời nhắn gửi ba mẹ..." class="w-full border rounded-lg px-3 py-2" required />
-          <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-xs font-semibold">Gửi cho ba mẹ</button>
-          <p id="req-feedback" class="text-xs text-emerald-700"></p>
+          <input id="req-message" type="text" placeholder="Em viết lời nhắn gửi ba mẹ (VD: Con làm nốt bài toán trên olm.vn ạ)..." class="w-full border rounded-xl px-3 py-2.5" required />
+          <button type="submit" class="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold">
+            Gửi cho ba mẹ
+          </button>
+          <p id="req-feedback" class="text-xs font-medium text-emerald-700"></p>
         </form>
+
+        <div class="pt-2 border-t space-y-2">
+          <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wide">Lời nhắn em đã gửi &amp; Phản hồi của ba mẹ</h3>
+          <div id="child-requests-history" class="space-y-2 text-xs"></div>
+        </div>
       </div>
 
       <!-- NT5 Audit log visible to child -->
-      <div class="bg-white rounded-2xl shadow-sm p-6 space-y-2">
+      <div class="bg-white rounded-2xl shadow-sm p-4 sm:p-6 space-y-2.5 border border-slate-100">
         <h2 class="text-base font-bold text-slate-800">Nhật ký ba mẹ thay đổi quy định (NT5)</h2>
-        <div id="child-audit-list" class="space-y-1.5 text-xs"></div>
+        <p class="text-xs text-slate-500">Mọi thay đổi giờ học hay danh sách chặn đều ghi rõ ở đây.</p>
+        <div id="child-audit-list" class="space-y-2 text-xs"></div>
       </div>
     </section>
 
     <!-- NT6 Emergency Safety Banner -->
-    <section class="bg-amber-50 border border-amber-300 rounded-2xl p-5 text-sm">
-      <h2 class="font-bold text-amber-900">Luôn mở và không bao giờ bị chặn (An toàn ưu tiên NT6):</h2>
-      <p class="mt-1">
-        Tổng đài quốc gia bảo vệ trẻ em <strong>111</strong> (miễn phí 24/7), trang thông tin giáo dục
-        (<code>olm.vn</code>, <code>vio.edu.vn</code>, <code>moet.gov.vn</code>) và các số cứu hộ khẩn cấp
-        <strong>113, 114, 115</strong> luôn được truy cập mọi lúc.
-      </p>
+    <section class="bg-amber-50 border border-amber-300 rounded-2xl p-4 sm:p-5 text-xs sm:text-sm flex items-start gap-3">
+      <div class="shrink-0 w-10 h-10 rounded-xl bg-amber-200/70 text-amber-900 flex items-center justify-center font-extrabold text-sm" aria-hidden="true">
+        111
+      </div>
+      <div>
+        <h2 class="font-bold text-amber-900">Luôn mở và không bao giờ bị chặn (An toàn ưu tiên NT6):</h2>
+        <p class="mt-1 text-amber-900/90 leading-relaxed">
+          Tổng đài quốc gia bảo vệ trẻ em <strong>111</strong> (miễn phí 24/7), các trang học tập
+          (<code>olm.vn</code>, <code>vio.edu.vn</code>, <code>moet.gov.vn</code>, <code>vnedu.vn</code>) và các số cứu hộ khẩn cấp
+          <strong>113, 114, 115</strong> luôn được truy cập mọi lúc.
+        </p>
+      </div>
     </section>
   </main>
 
   <script>
     let childCsrf = "";
     let childId = null;
+    let currentMe = null;
+
+    // 20-20-20 Eye Care Timer
+    let eyeInterval = null;
+    let eyeTotalSec = 20 * 60;
+    let eyeRemainSec = 20 * 60;
+    let eyeMode = "study"; // "study" | "rest"
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function updateEyeTimerUI() {
+      const m = String(Math.floor(eyeRemainSec / 60)).padStart(2, "0");
+      const s = String(eyeRemainSec % 60).padStart(2, "0");
+      document.getElementById("eye-timer-display").textContent = `${m}:${s}`;
+      const pct = eyeTotalSec > 0 ? Math.max(0, Math.min(100, (eyeRemainSec / eyeTotalSec) * 100)) : 0;
+      document.getElementById("eye-timer-bar").style.width = `${pct}%`;
+    }
+
+    function runEyeCountdown(seconds, mode, labelText, doneText) {
+      clearInterval(eyeInterval);
+      eyeMode = mode;
+      eyeTotalSec = seconds;
+      eyeRemainSec = seconds;
+      document.getElementById("eye-timer-label").textContent = labelText;
+      updateEyeTimerUI();
+      eyeInterval = setInterval(() => {
+        eyeRemainSec -= 1;
+        if (eyeRemainSec <= 0) {
+          clearInterval(eyeInterval);
+          eyeRemainSec = 0;
+          updateEyeTimerUI();
+          document.getElementById("eye-timer-label").textContent = doneText;
+          return;
+        }
+        updateEyeTimerUI();
+      }, 1000);
+    }
+
+    function startEyeStudyTimer() {
+      runEyeCountdown(
+        20 * 60,
+        "study",
+        "Đang đếm 20 phút học bài...",
+        "Hết 20 phút rồi! Em bấm Nghỉ 20s nhé!"
+      );
+    }
+
+    function startEyeRestTimer() {
+      runEyeCountdown(
+        20,
+        "rest",
+        "Nhìn ra xa 6m trong 20 giây...",
+        "Tuyệt vời! Mắt em đã khỏe hơn rồi!"
+      );
+    }
+
+    async function refreshChildPortal() {
+      if (currentMe) await loadChildPortal(currentMe);
+    }
 
     async function loadChildPortal(me) {
+      currentMe = me;
       childCsrf = me.csrf_token;
       childId = me.user.linked_child_id || me.children?.[0]?.id;
       if (!childId) return;
@@ -110,33 +266,57 @@
       document.getElementById("child-live-section").classList.remove("hidden");
       document.getElementById("child-greeting").textContent = `Hôm nay ${me.user.full_name} đã dùng gì?`;
 
-      const [sum, audits] = await Promise.all([
+      const [sum, audits, reqs] = await Promise.all([
         fetch(`/api/v1/reports/${childId}/summary?days=7`).then((r) => r.json()),
         fetch(`/api/v1/reports/${childId}/audit-logs?limit=15`).then((r) => r.json()),
+        fetch(`/api/v1/requests/${childId}`).then((r) => (r.ok ? r.json() : [])).catch(() => []),
       ]);
+
       document.getElementById("child-stats").textContent =
-        `Trong 7 ngày qua em dùng máy khoảng ${Math.round(sum.total_duration_sec / 60)} phút (có ${sum.total_blocked_events} lần gặp trang/ứng dụng đang tạm khóa).`;
+        `Trong 7 ngày qua em dùng máy khoảng ${Math.round((sum.total_duration_sec || 0) / 60)} phút (có ${sum.total_blocked_events || 0} lần gặp trang hoặc ứng dụng đang tạm khóa).`;
 
       document.getElementById("child-top-items").innerHTML = `
-        <div class="bg-sky-50 p-3 rounded-xl">
-          <p class="font-bold mb-1">Ứng dụng em hay mở:</p>
-          ${sum.top_apps.map((a) => `<p>• ${a.subject} (${Math.round(a.total_duration_sec / 60)} phút)</p>`).join("") || "<p>Chưa có dữ liệu</p>"}
+        <div class="bg-sky-50 p-3.5 rounded-xl border border-sky-100">
+          <p class="font-bold text-sky-900 mb-1.5">Ứng dụng em hay mở:</p>
+          ${(sum.top_apps || []).map((a) => `<p class="py-0.5">• <code>${escapeHtml(a.subject)}</code> (${Math.round(a.total_duration_sec / 60)} phút)</p>`).join("") || "<p class='text-slate-400'>Chưa có dữ liệu</p>"}
         </div>
-        <div class="bg-indigo-50 p-3 rounded-xl">
-          <p class="font-bold mb-1">Trang web em hay vào:</p>
-          ${sum.top_domains.map((d) => `<p>• ${d.subject} (${d.count} lần)</p>`).join("") || "<p>Chưa có dữ liệu</p>"}
+        <div class="bg-indigo-50 p-3.5 rounded-xl border border-indigo-100">
+          <p class="font-bold text-indigo-900 mb-1.5">Trang web em hay vào:</p>
+          ${(sum.top_domains || []).map((d) => `<p class="py-0.5">• <code>${escapeHtml(d.subject)}</code> (${d.count} lần)</p>`).join("") || "<p class='text-slate-400'>Chưa có dữ liệu</p>"}
         </div>`;
 
-      document.getElementById("child-audit-list").innerHTML = audits
-        .map((a) => `<div class="bg-slate-50 px-3 py-2 rounded-lg flex justify-between gap-2">
-          <span><strong>${a.actor_label}</strong>: ${a.action}</span>
+      const reqHist = document.getElementById("child-requests-history");
+      reqHist.innerHTML = Array.isArray(reqs) && reqs.length
+        ? reqs.slice(0, 8).map((r) => {
+            const badge =
+              r.status === "approved"
+                ? `<span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-semibold">Ba mẹ đã đồng ý</span>`
+                : r.status === "rejected"
+                ? `<span class="bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full font-semibold">Chưa đồng ý</span>`
+                : `<span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-semibold">Đang chờ ba mẹ</span>`;
+            const label = r.request_type === "unlock_request" ? "Xin thêm giờ" : "Báo chặn nhầm";
+            return `<div class="bg-slate-50 p-2.5 rounded-xl border border-slate-100 space-y-1">
+              <div class="flex flex-wrap items-center justify-between gap-1.5">
+                <span><strong>${label}</strong> · <code>${escapeHtml(r.subject)}</code></span>
+                ${badge}
+              </div>
+              <p class="text-slate-600">"${escapeHtml(r.message)}"</p>
+              ${r.parent_response ? `<p class="text-emerald-700 font-medium">Lời nhắn của ba mẹ: "${escapeHtml(r.parent_response)}"</p>` : ""}
+            </div>`;
+          }).join("")
+        : `<p class="text-slate-400">Em chưa gửi lời nhắn nào cho ba mẹ.</p>`;
+
+      document.getElementById("child-audit-list").innerHTML = (Array.isArray(audits) ? audits : [])
+        .map((a) => `<div class="bg-slate-50 px-3 py-2 rounded-xl flex flex-col sm:flex-row sm:justify-between gap-1">
+          <span><strong>${escapeHtml(a.actor_label)}</strong>: ${escapeHtml(a.action)}</span>
           <span class="text-slate-400">${new Date(a.created_at).toLocaleString()}</span>
         </div>`)
-        .join("");
+        .join("") || `<p class="text-slate-400">Chưa có thay đổi nào.</p>`;
     }
 
     document.getElementById("child-login-form").addEventListener("submit", async (e) => {
       e.preventDefault();
+      document.getElementById("c-msg").textContent = "";
       const res = await fetch("/api/v1/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -155,6 +335,9 @@
 
     document.getElementById("child-req-form").addEventListener("submit", async (e) => {
       e.preventDefault();
+      const feedbackEl = document.getElementById("req-feedback");
+      feedbackEl.className = "text-xs font-medium text-slate-600";
+      feedbackEl.textContent = "Đang gửi...";
       const res = await fetch("/api/v1/requests", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-CSRF-Token": childCsrf },
@@ -166,9 +349,15 @@
         }),
       });
       const data = await res.json();
-      document.getElementById("req-feedback").textContent = res.ok
-        ? "Đã gửi lời nhắn thành công! Ba mẹ sẽ phản hồi sớm nhé."
-        : `Lỗi: ${data.detail}`;
+      if (res.ok) {
+        feedbackEl.className = "text-xs font-medium text-emerald-700";
+        feedbackEl.textContent = "Đã gửi lời nhắn thành công! Ba mẹ sẽ phản hồi sớm nhé.";
+        document.getElementById("req-message").value = "";
+        await refreshChildPortal();
+      } else {
+        feedbackEl.className = "text-xs font-medium text-rose-600";
+        feedbackEl.textContent = `Lỗi: ${data.detail || "Không gửi được lời nhắn"}`;
+      }
     });
 
     async function childLogout() {
