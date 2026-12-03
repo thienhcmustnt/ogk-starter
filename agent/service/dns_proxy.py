@@ -140,6 +140,10 @@ class _DNSUDPServer(socketserver.ThreadingUDPServer):
         super().__init__(server_address, RequestHandlerClass)
 
 
+class _DNSUDPServerIPv6(_DNSUDPServer):
+    address_family = socket.AF_INET6
+
+
 class _DNSTCPServer(socketserver.ThreadingTCPServer):
     allow_reuse_address = True
     daemon_threads = True
@@ -147,6 +151,10 @@ class _DNSTCPServer(socketserver.ThreadingTCPServer):
     def __init__(self, server_address, RequestHandlerClass, proxy: "DNSProxyServer"):
         self.proxy = proxy
         super().__init__(server_address, RequestHandlerClass)
+
+
+class _DNSTCPServerIPv6(_DNSTCPServer):
+    address_family = socket.AF_INET6
 
 
 class _UDPHandler(socketserver.BaseRequestHandler):
@@ -221,8 +229,13 @@ class DNSProxyServer:
 
         self._udp_server: Optional[_DNSUDPServer] = None
         self._tcp_server: Optional[_DNSTCPServer] = None
+        self._udp6_server: Optional[_DNSUDPServerIPv6] = None
+        self._tcp6_server: Optional[_DNSTCPServerIPv6] = None
         self._udp_thread: Optional[threading.Thread] = None
         self._tcp_thread: Optional[threading.Thread] = None
+        self._udp6_thread: Optional[threading.Thread] = None
+        self._tcp6_thread: Optional[threading.Thread] = None
+        self.secondary_upstream_dns: str = "1.1.1.1" if upstream_dns != "1.1.1.1" else "8.8.8.8"
 
     def update_policy(self, policy: PolicyConfigPayload) -> None:
         """Atomically swap active policy after HMAC verification."""
@@ -296,23 +309,30 @@ class DNSProxyServer:
                 created_by="OGK Policy (DoH Countermeasure)",
             )
 
-        # 4. SafeSearch CNAME
         enforce_safe = policy.enforce_safesearch if policy is not None else True
-        if enforce_safe and domain in self.catalog.safesearch_rules:
-            return DNSFilterDecision(
-                allowed=True,
-                action="SAFESEARCH_CNAME",
-                reason="Cưỡng chế tìm kiếm an toàn (SafeSearch)",
-                created_by="OGK Policy (SafeSearch)",
-                redirect_target=self.catalog.safesearch_rules[domain],
-            )
 
         if paused or policy is None:
+            if enforce_safe and domain in self.catalog.safesearch_rules and not paused:
+                return DNSFilterDecision(
+                    allowed=True,
+                    action="SAFESEARCH_CNAME",
+                    reason="Cưỡng chế tìm kiếm an toàn (SafeSearch)",
+                    created_by="OGK Policy (SafeSearch)",
+                    redirect_target=self.catalog.safesearch_rules[domain],
+                )
             return DNSFilterDecision(allowed=True, action="ALLOW")
 
-        # 5. Allowlist tường minh của phụ huynh
+        # 4. Allowlist tường minh của phụ huynh
         allowed_rule = _match_rule_list(domain, policy.allowed_domains)
         if allowed_rule is not None:
+            if enforce_safe and domain in self.catalog.safesearch_rules:
+                return DNSFilterDecision(
+                    allowed=True,
+                    action="SAFESEARCH_CNAME",
+                    reason="Cưỡng chế tìm kiếm an toàn (SafeSearch)",
+                    created_by="OGK Policy (SafeSearch)",
+                    redirect_target=self.catalog.safesearch_rules[domain],
+                )
             return DNSFilterDecision(
                 allowed=True,
                 action="ALLOW",
@@ -320,7 +340,7 @@ class DNSProxyServer:
                 created_by=allowed_rule.created_by,
             )
 
-        # 6. Blocklist tường minh (hỗ trợ cả subdomain)
+        # 5. Blocklist tường minh (hỗ trợ cả subdomain — ưu tiên TRƯỚC SafeSearch để chặn được cả www.youtube.com!)
         blocked_rule = _match_rule_list(domain, policy.blocked_domains)
         if blocked_rule is not None:
             return DNSFilterDecision(
@@ -330,7 +350,7 @@ class DNSProxyServer:
                 created_by=blocked_rule.created_by,
             )
 
-        # 7. Kiểm tra theo 6 nhóm danh mục (`category_rules`)
+        # 6. Kiểm tra theo 6 nhóm danh mục (`category_rules`)
         category = self.catalog.lookup_category(domain)
         if category is not None:
             # Nếu quá hạn offline (`fail_open_with_education_only`): mở nhóm education
@@ -352,6 +372,16 @@ class DNSProxyServer:
                             created_by=cat_rule.created_by,
                         )
                     break
+
+        # 7. SafeSearch CNAME (chỉ áp dụng cho tên miền KHÔNG bị chặn)
+        if enforce_safe and domain in self.catalog.safesearch_rules:
+            return DNSFilterDecision(
+                allowed=True,
+                action="SAFESEARCH_CNAME",
+                reason="Cưỡng chế tìm kiếm an toàn (SafeSearch)",
+                created_by="OGK Policy (SafeSearch)",
+                redirect_target=self.catalog.safesearch_rules[domain],
+            )
 
         return DNSFilterDecision(allowed=True, action="ALLOW")
 
@@ -407,40 +437,46 @@ class DNSProxyServer:
             logger.warning("on_event_callback failed: %s", exc)
 
     def _forward_upstream(self, packet: bytes, is_tcp: bool = False) -> Optional[bytes]:
-        """Chuyển tiếp gói tin DNS sang Upstream DNS (`8.8.8.8:53`) và đo độ trễ."""
-        if is_tcp:
-            try:
-                with socket.create_connection((self.upstream_dns, 53), timeout=3.0) as sock:
-                    sock.sendall(struct.pack("!H", len(packet)) + packet)
-                    len_bytes = sock.recv(2)
-                    if len(len_bytes) < 2:
-                        return None
-                    resp_len = struct.unpack("!H", len_bytes)[0]
-                    buf = b""
-                    while len(buf) < resp_len:
-                        chunk = sock.recv(resp_len - len(buf))
-                        if not chunk:
-                            break
-                        buf += chunk
-                    return buf
-            except OSError as exc:
-                logger.warning("Upstream TCP forward failed: %s", exc)
-                return None
-
-        try:
-            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-                sock.settimeout(3.0)
-                sock.sendto(packet, (self.upstream_dns, 53))
-                resp, _ = sock.recvfrom(4096)
-                return resp
-        except OSError as exc:
-            logger.warning("Upstream UDP forward failed: %s", exc)
-            return None
+        """Chuyển tiếp gói tin DNS sang Upstream DNS (`8.8.8.8:53`, dự phòng `1.1.1.1:53`)."""
+        upstreams = [self.upstream_dns, self.secondary_upstream_dns]
+        for upstream in upstreams:
+            if is_tcp:
+                try:
+                    with socket.create_connection((upstream, 53), timeout=2.5) as sock:
+                        sock.sendall(struct.pack("!H", len(packet)) + packet)
+                        len_bytes = sock.recv(2)
+                        if len(len_bytes) < 2:
+                            continue
+                        resp_len = struct.unpack("!H", len_bytes)[0]
+                        buf = b""
+                        while len(buf) < resp_len:
+                            chunk = sock.recv(resp_len - len(buf))
+                            if not chunk:
+                                break
+                            buf += chunk
+                        if buf:
+                            return buf
+                except OSError as exc:
+                    logger.warning("Upstream TCP forward (%s) failed: %s", upstream, exc)
+                    continue
+            else:
+                try:
+                    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+                        sock.settimeout(2.5)
+                        sock.sendto(packet, (upstream, 53))
+                        resp, _ = sock.recvfrom(65535)
+                        if resp:
+                            return resp
+                except OSError as exc:
+                    logger.warning("Upstream UDP forward (%s) failed: %s", upstream, exc)
+                    continue
+        return None
 
     def _build_safesearch_reply(self, request: DNSRecord, target_cname: str) -> bytes:
-        """Tạo phản hồi CNAME (+ A record nếu phân giải được) cho SafeSearch."""
+        """Tạo phản hồi CNAME + phân giải trực tiếp bản ghi từ Upstream DNS (KHÔNG gọi OS DNS tránh vòng lặp!)."""
         reply = request.reply()
         qname = request.q.qname
+        qtype = request.q.qtype
         reply.add_answer(
             RR(
                 rname=qname,
@@ -450,20 +486,18 @@ class DNSProxyServer:
                 rdata=CNAME(target_cname),
             )
         )
-        if request.q.qtype == QTYPE.A:
-            try:
-                vip_ip = socket.gethostbyname(target_cname)
-                reply.add_answer(
-                    RR(
-                        rname=target_cname,
-                        rtype=QTYPE.A,
-                        rclass=1,
-                        ttl=60,
-                        rdata=A(vip_ip),
-                    )
-                )
-            except OSError:
-                pass
+        # Query target_cname directly from upstream DNS (never socket.gethostbyname!)
+        if qtype in (QTYPE.A, QTYPE.AAAA):
+            qtype_name = QTYPE[qtype]
+            upstream_q = DNSRecord.question(target_cname, qtype=qtype_name)
+            raw_up = self._forward_upstream(upstream_q.pack(), is_tcp=False)
+            if raw_up:
+                try:
+                    parsed_up = DNSRecord.parse(raw_up)
+                    for rr in parsed_up.rr:
+                        reply.add_answer(rr)
+                except Exception:
+                    pass
         return reply.pack()
 
     def handle_dns_packet(self, packet: bytes, is_tcp: bool = False) -> Optional[bytes]:
@@ -508,15 +542,16 @@ class DNSProxyServer:
         return resp_bytes
 
     def start(self) -> None:
-        """Khởi chạy cả UDP và TCP DNS listeners trên `listen_host:listen_port`."""
+        """Khởi chạy cả UDP và TCP DNS listeners trên IPv4 (`127.0.0.1`) và IPv6 (`::1`)."""
         if self._udp_server is not None:
             return
 
         self._udp_server = _DNSUDPServer(
             (self.listen_host, self.listen_port), _UDPHandler, self
         )
+        actual_port = self._udp_server.server_address[1]
         self._tcp_server = _DNSTCPServer(
-            (self.listen_host, self.listen_port), _TCPHandler, self
+            (self.listen_host, actual_port), _TCPHandler, self
         )
 
         self._udp_thread = threading.Thread(
@@ -531,22 +566,46 @@ class DNSProxyServer:
         )
         self._udp_thread.start()
         self._tcp_thread.start()
-        logger.info("DNSProxyServer listening on %s:%d (UDP+TCP)", self.listen_host, self.listen_port)
+
+        # Also bind IPv6 loopback [::1] so Windows 11 IPv6 DNS queries never hit a dead port!
+        if self.listen_host == "127.0.0.1" and socket.has_ipv6:
+            try:
+                self._udp6_server = _DNSUDPServerIPv6(("::1", actual_port), _UDPHandler, self)
+                self._tcp6_server = _DNSTCPServerIPv6(("::1", actual_port), _TCPHandler, self)
+                self._udp6_thread = threading.Thread(
+                    target=self._udp6_server.serve_forever,
+                    name="ogk-dns-udp6",
+                    daemon=True,
+                )
+                self._tcp6_thread = threading.Thread(
+                    target=self._tcp6_server.serve_forever,
+                    name="ogk-dns-tcp6",
+                    daemon=True,
+                )
+                self._udp6_thread.start()
+                self._tcp6_thread.start()
+                logger.info("DNSProxyServer also listening on [::1]:%d (IPv6 UDP+TCP)", actual_port)
+            except OSError as exc:
+                logger.debug("IPv6 [::1]:%d bind skipped: %s", actual_port, exc)
+                self._udp6_server = None
+                self._tcp6_server = None
+
+        logger.info("DNSProxyServer listening on %s:%d (UDP+TCP)", self.listen_host, actual_port)
 
     def stop(self) -> None:
-        """Dừng cả UDP và TCP DNS listeners sạch sẽ."""
-        if self._udp_server is not None:
-            self._udp_server.shutdown()
-            self._udp_server.server_close()
-            self._udp_server = None
-        if self._tcp_server is not None:
-            self._tcp_server.shutdown()
-            self._tcp_server.server_close()
-            self._tcp_server = None
-        if self._udp_thread is not None:
-            self._udp_thread.join(timeout=3.0)
-            self._udp_thread = None
-        if self._tcp_thread is not None:
-            self._tcp_thread.join(timeout=3.0)
-            self._tcp_thread = None
+        """Dừng cả IPv4 và IPv6 UDP/TCP DNS listeners sạch sẽ."""
+        for attr in ("_udp_server", "_tcp_server", "_udp6_server", "_tcp6_server"):
+            srv = getattr(self, attr, None)
+            if srv is not None:
+                try:
+                    srv.shutdown()
+                    srv.server_close()
+                except Exception:
+                    pass
+                setattr(self, attr, None)
+        for attr in ("_udp_thread", "_tcp_thread", "_udp6_thread", "_tcp6_thread"):
+            th = getattr(self, attr, None)
+            if th is not None:
+                th.join(timeout=3.0)
+                setattr(self, attr, None)
         logger.info("DNSProxyServer stopped")
