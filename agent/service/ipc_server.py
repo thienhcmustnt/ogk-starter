@@ -320,7 +320,13 @@ class LocalIPCServer:
                     if k == "today_blocked_count":
                         blocked_count = v
                     elif k.startswith("today_app:"):
-                        top_apps.append({"subject": k.split(":", 1)[1], "duration_sec": v})
+                        top_apps.append(
+                            {
+                                "subject": k.split(":", 1)[1],
+                                "duration_sec": v,
+                                "total_duration_sec": v,
+                            }
+                        )
                     elif k.startswith("today_domain:"):
                         top_domains.append({"subject": k.split(":", 1)[1], "count": v})
             except Exception as exc:
@@ -331,6 +337,7 @@ class LocalIPCServer:
 
         return {
             "child_name": status.child_name,
+            "total_duration_sec": status.quota_used_seconds,
             "quota_used_seconds": status.quota_used_seconds,
             "quota_limit_seconds": status.quota_limit_seconds,
             "quota_remaining_seconds": status.quota_remaining_seconds,

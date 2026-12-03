@@ -4,64 +4,88 @@
 
 ---
 
-## 1. Cấu trúc Monorepo & Phân công 3 Thành viên
+## 1. Cấu trúc Monorepo (Đã tích hợp hoàn chỉnh 3 phân hệ)
 
 ```text
 ogk-project/
-├── contracts/               # [Chung] API Contract, IPC Contract & Shared Pydantic Schemas (HMAC-SHA256, NT2, NT6)
-├── data/                    # [Chung] 220+ tên miền an toàn (6 nhóm + DoH + 50 test domains) & Policy mặc định 6-11 tuổi
-├── server/                  # [Thành viên 1 — Leader] FastAPI Backend, SQLite WAL, Auth/Security, WebSocket, Reports
+├── contracts/               # API Contract, Local IPC Contract & Shared Pydantic Schemas (HMAC-SHA256, NT2, NT6)
+├── data/                    # 220+ tên miền an toàn (6 nhóm + DoH + 50 test domains) & Policy mặc định 6-11 tuổi
+├── server/                  # FastAPI Backend, SQLite WAL, Auth/Security, WebSocket, Reports, TLS Cert Generator
 ├── agent/
-│   ├── service/             # [Thành viên 2 — Bạn A] Windows Service, DNS Proxy 127.0.0.1:53, App SHA-256, TimeTracker, LocalStore
-│   └── tray_ui/             # [Thành viên 3 — Bạn B] Tray UI Windows minh bạch (popup NT4, Xin thêm giờ NT3)
-├── dashboard/               # [Thành viên 3 — Bạn B] Web Dashboard Phụ huynh & Màn hình minh bạch cho trẻ (Jinja2 + HTMX)
-├── docs/                    # PRIVACY.md, THREATMODEL.md, và các báo cáo nhóm
-└── tests/                   # Bộ kiểm thử tự động pytest (Unit Tests + Integration Tests)
+│   ├── service/             # Windows Service (LocalSystem), DNS Proxy 127.0.0.1:53, App SHA-256, TimeTracker, LocalStore, IPC
+│   └── tray_ui/             # Windows Tray UI minh bạch (pystray + tkinter popup NT4, Xin thêm giờ NT3, NT1/NT6)
+├── dashboard/               # Web Dashboard Phụ huynh (mobile responsive) & Góc minh bạch Trẻ (/child-view)
+├── docs/                    # PRIVACY.md, THREATMODEL.md, TEAM_GUIDE.md, AI_USAGE.md
+└── tests/                   # 110+ bài kiểm thử tự động pytest (Unit Tests + Full Cross-Module Integration Tests)
 ```
 
 ---
 
-## 2. Cài đặt & Chạy Server trên máy sạch (< 15 phút)
+## 2. Cài đặt & Chạy toàn hệ thống trên máy Windows sạch (< 15 phút)
 
 ### Yêu cầu môi trường
-- Python **3.11+** (tương thích cả 3.10–3.13) trên Windows 10/11 (x64)
+- Windows 10/11 (x64) · Python **3.11+** (tương thích 3.10–3.13)
 
-### Bước 1: Tạo môi trường ảo và cài thư viện Server
+### Bước 1: Tạo môi trường ảo và cài thư viện
 ```powershell
-cd ogk-project
+git clone https://github.com/thienhcmustnt/ogk-starter.git
+cd ogk-starter
 py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r server/requirements.txt
+pip install -r agent/requirements.txt
 ```
 
 ### Bước 2: Khởi tạo cơ sở dữ liệu mẫu (`seed.py`)
 ```powershell
 python server/seed.py
 ```
-Lệnh này sẽ tạo cơ sở dữ liệu SQLite ở chế độ `WAL` (`server/ogk.db`), nạp 220+ tên miền an toàn từ `data/domain_categories.json`, khởi tạo Policy mặc định (đã ký HMAC-SHA256) và tạo các tài khoản demo:
+Tạo DB SQLite chế độ `WAL` (`server/ogk.db`), nạp 236 tên miền an toàn, khởi tạo Policy mặc định (đã ký HMAC-SHA256) và 4 tài khoản demo:
 
 | Vai trò | Email | Mật khẩu | Ghi chú |
 |---|---|---|---|
 | `parent` | `parent@ogk.local` | `ParentPass2026!` | Phụ huynh của Bé Minh |
-| `parent` | `parent2@ogk.local` | `ParentTwoPass2026!` | Phụ huynh 2 (dùng kiểm thử chống IDOR) |
+| `parent` | `parent2@ogk.local` | `ParentTwoPass2026!` | Phụ huynh 2 (kiểm thử Anti-IDOR) |
 | `child-view` | `child@ogk.local` | `ChildView2026!` | Chế độ minh bạch hai chiều của Bé Minh (NT5) |
 | `admin` | `admin@ogk.local` | `AdminOGK2026!` | Quản trị hệ thống |
 
-### Bước 3: Chạy máy chủ OGK Server
+### Bước 3: Chạy OGK-Server
+
+**Cách A — Chạy HTTPS / TLS 1.2+ chuẩn chấm điểm F5 (Tự sinh chứng chỉ + SHA-256 Pin, không cần cài OpenSSL):**
+```powershell
+python server/run_tls_server.py --port 8443
+```
+*(Script tự sinh `server/cert.pem`, `server/key.pem`, bật `OGK_COOKIE_SECURE=true`, và in ra mã **SHA-256 Cert Pin** cùng lệnh ghép đôi sẵn cho máy trẻ!)*
+
+**Cách B — Chạy HTTP nhanh để phát triển / test LAN:**
 ```powershell
 uvicorn server.app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
-- Dashboard khởi động: `http://127.0.0.1:8000/`
-- Màn hình minh bạch cho trẻ: `http://127.0.0.1:8000/child-view`
-- Tài liệu OpenAPI (Swagger UI) gửi cho Bạn A và Bạn B: `http://127.0.0.1:8000/docs`
+- **Dashboard Phụ huynh:** `http://127.0.0.1:8000/` (hoặc `https://<IP-SERVER>:8443/`)
+- **Góc minh bạch cho trẻ:** `http://127.0.0.1:8000/child-view`
+- **Tài liệu OpenAPI (Swagger UI):** `http://127.0.0.1:8000/docs`
 
-### Chạy với TLS 1.2+ trong môi trường Lab (tự ký chứng chỉ)
-```powershell
-# Tạo self-signed cert (yêu cầu OpenSSL):
-openssl req -x509 -newkey rsa:2048 -keyout server/key.pem -out server/cert.pem -days 365 -nodes -subj "/CN=ogk-lab.local"
-$env:OGK_COOKIE_SECURE = "true"
-uvicorn server.app.main:app --host 0.0.0.0 --port 8443 --ssl-keyfile server/key.pem --ssl-certfile server/cert.pem
-```
+### Bước 4: Ghép đôi & Chạy OGK-Agent trên máy của trẻ (Windows)
+1. Mở Dashboard Phụ huynh trên điện thoại/máy chủ → Tab **4. Thiết bị & Lệnh khẩn** → bấm **"+ Tạo mã ghép đôi 8 ký tự"**.
+2. Trên máy trẻ (PowerShell **Run as Administrator** để mở cổng DNS `53` và tạo ACL `C:\ProgramData\OGK`):
+   ```powershell
+   # Ghép đôi lần đầu (chế độ HTTPS + Certificate Pinning):
+   python -m agent.service.windows_service --server https://<IP-SERVER>:8443 --cert-pin <SHA256_PIN> --enroll <MA_8_KY_TU> --child-name "Bé Minh"
+
+   # Chạy thử trực tiếp (foreground):
+   python -m agent.service.windows_service --server https://<IP-SERVER>:8443 --cert-pin <SHA256_PIN> --foreground
+
+   # Hoặc cài chạy nền chuẩn Windows Service (LocalSystem + tự động khôi phục SCM):
+   python -m agent.service.windows_service install
+   python -m agent.service.windows_service start
+   ```
+3. Mở **Windows Tray UI** trong phiên người dùng của trẻ (không cần quyền Admin):
+   ```powershell
+   python agent/tray_ui/main_tray.py
+   # Hoặc chạy thử độc lập không cần Service:
+   python agent/tray_ui/main_tray.py --mock
+   ```
+4. Cấu hình DNS của card mạng máy trẻ trỏ về `127.0.0.1` để lưu lượng tên miền đi qua DNS Proxy của OGK.
 
 ---
 
@@ -70,8 +94,9 @@ uvicorn server.app.main:app --host 0.0.0.0 --port 8443 --ssl-keyfile server/key.
 ```powershell
 pytest tests/ -v
 ```
-Bộ kiểm thử bao phủ đầy đủ:
-- `tests/test_security_auth.py`: Argon2id, khóa tài khoản 15 phút sau 5 lần sai, hủy phiên server-side, chống CSRF, chống IDOR giữa 2 phụ huynh khác nhau, AES-GCM encryption.
-- `tests/test_protocol_sync.py`: Mã ghép đôi 8 ký tự (hạn 10 phút, dùng 1 lần), ký & kiểm chứng Policy HMAC-SHA256, phát hiện chỉnh đồng hồ `> 120s` ở Heartbeat, chống trùng `idempotency_key` ở Batch Events, đẩy lệnh khẩn qua WebSocket `< 5s`.
-- `tests/test_privacy_nt.py`: Từ chối Event chứa URL đầy đủ (NT2), kiểm tra 220+ domain an toàn & không có nội dung người lớn, bảo vệ danh sách khẩn cấp NT6 không thể bị chặn/ghi đè, tự động xóa dữ liệu > 90 ngày, quyền xóa toàn bộ dữ liệu (`DELETE /purge`), minh bạch hai chiều `child-view` (NT5), luồng yêu cầu của trẻ (NT3).
-- `tests/test_integration_e2e.py`: 5+ kịch bản tích hợp đầu-cuối (Enrollment → Policy Sync → Heartbeat → Events → Reports/Export/Purge & Child Request → Parent Approval → WS Command).
+Bộ kiểm thử tự động bao phủ đầy đủ Server, Agent Service, Local IPC, Tray UI, TLS Certificate Pinning và kịch bản tích hợp đầu-cuối (E2E):
+- **Bảo mật & Auth:** `tests/test_security_auth.py`
+- **Giao thức, HMAC, Clock-Skew & WebSocket:** `tests/test_protocol_sync.py`
+- **Quyền riêng tư NT1–NT6 & Retention 90 ngày:** `tests/test_privacy_nt.py`
+- **Agent Service (DNS 50 miền, App SHA-256, TimeTracker, LocalStore, IPC, Service):** `tests/test_dns_proxy.py`, `tests/test_app_controller.py`, `tests/test_time_tracker.py`, `tests/test_local_store.py`, `tests/test_ipc_server.py`, `tests/test_windows_service.py`
+- **Tích hợp E2E & TLS Pinning & Cross-Module:** `tests/test_integration_e2e.py`, `tests/test_leader_tls_and_integration.py`

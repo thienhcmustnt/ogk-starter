@@ -17,7 +17,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from .api import auth, enroll, events, heartbeat, policy, reports, requests, ws
+from .api import auth, children, enroll, events, heartbeat, policy, reports, requests, ws
 from .core.config import PROJECT_ROOT, settings
 from .core.database import init_db
 from .core.security import get_client_ip, rate_limiter
@@ -92,6 +92,7 @@ app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 # Register API & WebSocket routers
 app.include_router(auth.router)
+app.include_router(children.router)
 app.include_router(enroll.router)
 app.include_router(heartbeat.router)
 app.include_router(policy.router)

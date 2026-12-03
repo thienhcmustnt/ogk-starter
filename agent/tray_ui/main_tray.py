@@ -1075,7 +1075,12 @@ class OGKTrayApp:
         self._today_dialog = win
 
         child_name = summary.get("child_name") or (status.child_name if status else "Bé Minh")
-        used_sec = int(summary.get("total_duration_sec", status.quota_used_seconds if status else 0))
+        used_sec = int(
+            summary.get(
+                "total_duration_sec",
+                summary.get("quota_used_seconds", status.quota_used_seconds if status else 0),
+            )
+        )
         limit_sec = int(summary.get("quota_limit_seconds", status.quota_limit_seconds if status else 5400))
         remain_sec = int(summary.get("quota_remaining_seconds", status.quota_remaining_seconds if status else max(0, limit_sec - used_sec)))
         blocked_count = int(summary.get("blocked_count", 0))
@@ -1137,7 +1142,7 @@ class OGKTrayApp:
         if top_apps:
             for item in top_apps[:6]:
                 subj = item.get("subject", "?")
-                dur = int(item.get("total_duration_sec", 0))
+                dur = int(item.get("total_duration_sec", item.get("duration_sec", 0)))
                 tk.Label(apps_box, text=f"• {subj} ({max(1, dur // 60)} phút)", bg="white", fg="#334155", font=("Segoe UI", 9), anchor="w").pack(fill="x", pady=1)
         else:
             tk.Label(apps_box, text="Chưa có dữ liệu hôm nay.", bg="white", fg="#94a3b8", font=("Segoe UI", 9), anchor="w").pack(fill="x", pady=2)

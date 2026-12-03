@@ -35,6 +35,14 @@ Mọi endpoint chứa `child_id` hoặc `device_id` đều kiểm tra quyền s�
 ### 1.3. Thông tin phiên hiện tại (`GET /api/v1/auth/me`)
 - Trả về thông tin user, danh sách `children` được phép truy cập và `csrf_token`.
 
+### 1.4. Xác thực gỡ cài đặt hợp pháp trên máy trẻ (`POST /api/v1/auth/verify-uninstall` — F4)
+- **Auth:** `Authorization: Bearer <device_access_token>`
+- **Request:** `{ "parent_email": "...", "parent_password": "...", "reason": "..." }`
+- Kiểm tra mật khẩu phụ huynh (Argon2id) + đúng chủ sở hữu thiết bị (Anti-IDOR) → ghi `AGENT_UNINSTALL_AUTHORIZED` vào `audit_logs` và thu hồi thiết bị.
+
+### 1.5. Quản lý hồ sơ trẻ (`GET /api/v1/children`, `POST /api/v1/children` — 1 parent : n children)
+- `POST /api/v1/children` (quyền `parent` + `X-CSRF-Token`): Tạo thêm hồ sơ trẻ kèm chính sách mặc định 6–11 đã ký HMAC-SHA256 và tùy chọn tạo tài khoản `child-view`.
+
 ---
 
 ## 2. Ghép đôi thiết bị (Enrollment — Nghị định 13/2023)

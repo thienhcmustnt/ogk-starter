@@ -28,6 +28,7 @@ import hashlib
 import hmac
 import json
 import logging
+import os
 import platform
 import socket
 import ssl
@@ -40,6 +41,10 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
 from urllib.parse import urlparse
+
+_PROJECT_ROOT = str(Path(__file__).resolve().parents[2])
+if _PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, _PROJECT_ROOT)
 
 import httpx
 import websockets
@@ -344,6 +349,9 @@ class OGKServiceCore:
             refresh_token=data["refresh_token"],
             hmac_secret=data["hmac_secret"],
         )
+        self.local_store.set_state("server_base_url", self.server_base_url)
+        if self.cert_pin_sha256:
+            self.local_store.set_state("cert_pin_sha256", self.cert_pin_sha256)
         self.dns_proxy.device_id = data["device_id"]
         self.dns_proxy.child_id = int(data["child_id"])
         self.app_controller.device_id = data["device_id"]
@@ -725,7 +733,8 @@ class OGKServiceCore:
                                 )
                             )
             except Exception as exc:
-                logger.warning("WebSocket disconnected (%s); reconnecting in %.0fs", exc, backoff)
+                logger.warning("WebSocket disconnected (%s); refreshing token & reconnecting in %.0fs", exc, backoff)
+                self.refresh_access_token()
                 await asyncio.sleep(backoff)
                 backoff = min(30.0, backoff * 2.0)
 
@@ -765,7 +774,21 @@ if HAS_PYWIN32:
         def __init__(self, args) -> None:
             win32serviceutil.ServiceFramework.__init__(self, args)
             self.hWaitStop = win32event.CreateEvent(None, 0, 0, None)
-            self.core = OGKServiceCore(server_base_url="https://127.0.0.1:8443")
+            server_url = os.getenv("OGK_SERVER_URL")
+            cert_pin = os.getenv("OGK_CERT_PIN_SHA256")
+            if not server_url or not cert_pin:
+                try:
+                    tmp_store = LocalStore(db_path=DEFAULT_CACHE_PATH)
+                    tmp_store.initialize()
+                    server_url = server_url or tmp_store.get_state("server_base_url")
+                    cert_pin = cert_pin or tmp_store.get_state("cert_pin_sha256")
+                    tmp_store.close()
+                except Exception:
+                    pass
+            self.core = OGKServiceCore(
+                server_base_url=server_url or "https://127.0.0.1:8443",
+                cert_pin_sha256=cert_pin,
+            )
 
         def SvcStop(self) -> None:
             self.ReportServiceStatus(win32service.SERVICE_STOP_PENDING)

@@ -7,10 +7,13 @@ Authentication & Session Endpoints (F5):
 """
 from __future__ import annotations
 
+import json
+import secrets
 from datetime import timedelta, timezone
 from typing import Tuple
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ..core.config import settings
@@ -18,12 +21,13 @@ from ..core.database import get_db
 from ..core.security import (
     create_user_session,
     get_client_ip,
+    get_current_device,
     get_current_session_and_user,
     rate_limiter,
     require_csrf,
     verify_password,
 )
-from ..models.domain import Child, User, UserSession, utcnow
+from ..models.domain import AuditLog, Child, Device, RevokedToken, User, UserSession, utcnow
 from ..schemas.payloads import ChildSummary, LoginRequest, LoginResponse, UserSummary
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
@@ -164,3 +168,70 @@ def me(
         csrf_token=session_row.csrf_token,
         children=_children_for_user(user, db),
     )
+
+
+class VerifyUninstallRequest(BaseModel):
+    parent_email: str = Field(..., min_length=3, max_length=255)
+    parent_password: str = Field(..., min_length=1, max_length=256)
+    reason: str = Field(default="Phụ huynh gỡ cài đặt hợp pháp trên máy trẻ", max_length=300)
+
+
+@router.post("/verify-uninstall")
+def verify_legitimate_uninstall(
+    body: VerifyUninstallRequest,
+    request: Request,
+    device: Device = Depends(get_current_device),
+    db: Session = Depends(get_db),
+) -> dict:
+    """
+    F4 Legitimate Uninstall Procedure:
+    Verifies parent password (Argon2id + ownership anti-IDOR) on the child's device,
+    writes an immutable AuditLog entry, and revokes the device cleanly.
+    """
+    ip = get_client_ip(request)
+    rate_limiter.check(f"uninstall:{ip}", limit=settings.auth_rate_limit_per_minute, window_seconds=60)
+
+    parent = db.query(User).filter(User.email == body.parent_email.strip().lower()).first()
+    if parent is None or not verify_password(body.parent_password, parent.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid parent credentials for uninstall",
+        )
+
+    child = db.query(Child).filter(Child.id == device.child_id).first()
+    if child is None or (parent.role != "admin" and child.parent_id != parent.id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Parent account does not own this device",
+        )
+
+    now = utcnow()
+    device.revoked_at = now
+    db.add(
+        RevokedToken(
+            jti=f"uninstall_{device.id}_{secrets.token_hex(4)}",
+            device_id=device.id,
+            reason="legitimate_parent_uninstall",
+            revoked_at=now,
+        )
+    )
+    db.add(
+        AuditLog(
+            child_id=device.child_id,
+            actor_user_id=parent.id,
+            actor_label=parent.email,
+            action="AGENT_UNINSTALL_AUTHORIZED",
+            ip_address=ip,
+            old_value_json=json.dumps({"device_id": device.id, "device_name": device.device_name}),
+            new_value_json=json.dumps(
+                {"uninstalled_at": now.isoformat(), "reason": body.reason.strip()},
+                ensure_ascii=False,
+            ),
+        )
+    )
+    db.commit()
+    return {
+        "authorized": True,
+        "device_id": device.id,
+        "revoked_at": now.isoformat(),
+    }

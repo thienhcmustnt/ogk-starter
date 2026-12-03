@@ -7,4 +7,5 @@ server/ogk.db
 server/ogk.db-wal
 server/ogk.db-shm
 server/*.pem
+server/cert_pin_sha256.txt
 *.log
