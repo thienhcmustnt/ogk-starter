@@ -40,7 +40,7 @@ from contracts.shared_schemas import (
 
 logger = logging.getLogger("ogk.agent.app_controller")
 
-# Các tiến trình hệ thống Windows cốt lõi không bao giờ nên theo dõi/chặn
+# Các tiến trình hệ thống/nền Windows cốt lõi không theo dõi hoặc chặn
 _WINDOWS_CORE_SYSTEM_APPS: frozenset[str] = frozenset(
     {
         "system",
@@ -58,6 +58,29 @@ _WINDOWS_CORE_SYSTEM_APPS: frozenset[str] = frozenset(
         "sihost.exe",
         "ctfmon.exe",
         "conhost.exe",
+        "backgroundtaskhost.exe",
+        "searchprotocolhost.exe",
+        "searchhost.exe",
+        "searchindexer.exe",
+        "runtimebroker.exe",
+        "shellexperiencehost.exe",
+        "startmenuexperiencehost.exe",
+        "textinputhost.exe",
+        "applicationframehost.exe",
+        "logonui.exe",
+        "smartscreen.exe",
+        "securityhealthsystray.exe",
+        "dllhost.exe",
+        "wmiprvse.exe",
+        "taskhostw.exe",
+        "audiodg.exe",
+        "spoolsv.exe",
+        "msmpeng.exe",
+        "systemsettings.exe",
+        "lockapp.exe",
+        "widgetservice.exe",
+        "widgets.exe",
+        "microsoftstartfeedprovider.exe",
     }
 )
 

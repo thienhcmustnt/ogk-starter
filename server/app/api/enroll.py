@@ -80,7 +80,16 @@ def create_pairing_code(
     )
     db.commit()
 
-    return CreatePairingCodeResponse(code=code, child_id=child.id, expires_at=expires_at)
+    from ..core.config import PROJECT_ROOT
+
+    pin_path = PROJECT_ROOT / "server" / "cert_pin_sha256.txt"
+    cert_pin = pin_path.read_text(encoding="utf-8").strip() if pin_path.exists() else None
+    return CreatePairingCodeResponse(
+        code=code,
+        child_id=child.id,
+        expires_at=expires_at,
+        cert_pin_sha256=cert_pin or None,
+    )
 
 
 @router.post("/device", response_model=EnrollDeviceResponse, status_code=status.HTTP_201_CREATED)

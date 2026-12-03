@@ -11,6 +11,8 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import asyncio
+import logging
 import os
 import ssl
 import sys
@@ -64,6 +66,19 @@ def main() -> None:
         f"--server https://{primary_ip}:{args.port} --cert-pin {pin} --enroll <CODE>"
     )
     print("=" * 72)
+
+    # Suppress benign Windows ProactorEventLoop WinError 10054 noise when TLS peers disconnect abruptly
+    if sys.platform == "win32":
+        class _IgnoreWinResetFilter(logging.Filter):
+            def filter(self, record: logging.LogRecord) -> bool:
+                msg = record.getMessage()
+                if "_ProactorBasePipeTransport._call_connection_lost" in msg:
+                    return False
+                if record.exc_info and isinstance(record.exc_info[1], ConnectionResetError):
+                    return False
+                return True
+
+        logging.getLogger("asyncio").addFilter(_IgnoreWinResetFilter())
 
     uvicorn.run(
         "server.app.main:app",

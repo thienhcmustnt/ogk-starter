@@ -836,14 +836,15 @@ async function createPairingCode() {
       body: JSON.stringify({ child_id: state.activeChildId }),
     });
     const serverOrigin = window.location.origin;
-    const enrollCmd = `python -m agent.service.windows_service --server ${serverOrigin} --enroll ${data.code}`;
+    const pinArg = data.cert_pin_sha256 ? ` --cert-pin ${data.cert_pin_sha256}` : "";
+    const enrollCmd = `.\\.venv\\Scripts\\python.exe -m agent.service.windows_service --server ${serverOrigin}${pinArg} --enroll ${data.code} --child-name "Bé Minh"`;
     const box = document.getElementById("pairing-box");
     box.classList.remove("hidden");
     box.innerHTML = `
       <div class="space-y-1.5 min-w-0 flex-1">
         <p class="text-xs text-emerald-800">Mã ghép đôi (dùng 1 lần, hết hạn lúc ${new Date(data.expires_at).toLocaleTimeString()}):</p>
         <p class="text-2xl font-mono font-extrabold tracking-widest text-emerald-900">${escapeHtml(data.code)}</p>
-        <p class="text-[11px] text-emerald-900/80">Chạy trên máy trẻ (thêm <code>--cert-pin &lt;SHA256&gt;</code> nếu dùng HTTPS):</p>
+        <p class="text-[11px] text-emerald-900/80">Copy chạy trực tiếp trong PowerShell (Run as Administrator) trên máy trẻ:</p>
         <code class="block text-[11px] bg-white/90 border border-emerald-200 rounded p-2 break-all text-slate-800">${escapeHtml(enrollCmd)}</code>
       </div>
       <div class="flex flex-col gap-1.5 shrink-0">

@@ -63,6 +63,7 @@ class CreatePairingCodeResponse(BaseModel):
     code: str
     child_id: int
     expires_at: datetime
+    cert_pin_sha256: Optional[str] = None
 
 
 class EnrollDeviceRequest(BaseModel):

@@ -198,11 +198,13 @@ class OGKServiceCore:
         self.nt1_startup_grace_sec = nt1_startup_grace_sec
 
         self._stop_event = threading.Event()
+        self._http_lock = threading.RLock()
         self._started_monotonic: float = time.monotonic()
         self._offline_mode: bool = False
         self._last_snapshot: Optional[TimeTrackerSnapshot] = None
         self._was_locked: bool = False
         self._last_grace_notified: bool = False
+        self._last_nt1_tray_visible: Optional[bool] = None
         self._active_policy: Optional[PolicyConfigPayload] = None
         self._threads: list[threading.Thread] = []
 
@@ -309,14 +311,16 @@ class OGKServiceCore:
         return {"Authorization": f"Bearer {token}"}
 
     def _request_with_refresh(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
-        """Gửi HTTP request với JWT và tự làm mới nếu access_token 15 phút hết hạn."""
+        """Gửi HTTP request thread-safe với JWT và tự làm mới nếu access_token 15 phút hết hạn."""
         self._verify_pin_before_connect()
-        headers = {**kwargs.pop("headers", {}), **self._auth_headers()}
-        resp = self._http.request(method, path, headers=headers, **kwargs)
-        if resp.status_code == 401 and self.refresh_access_token():
-            headers = {**headers, **self._auth_headers()}
+        extra_headers = kwargs.pop("headers", {})
+        with self._http_lock:
+            headers = {**extra_headers, **self._auth_headers()}
             resp = self._http.request(method, path, headers=headers, **kwargs)
-        return resp
+            if resp.status_code == 401 and self.refresh_access_token():
+                headers = {**extra_headers, **self._auth_headers()}
+                resp = self._http.request(method, path, headers=headers, **kwargs)
+            return resp
 
     # -------------------------------------------------------------------
     # Enrollment & Token Refresh (Mục 2 api_contract.md)
@@ -368,10 +372,11 @@ class OGKServiceCore:
             return False
 
         try:
-            resp = self._http.post(
-                "/api/v1/enroll/refresh",
-                json={"device_id": device_id, "refresh_token": refresh_token},
-            )
+            with self._http_lock:
+                resp = self._http.post(
+                    "/api/v1/enroll/refresh",
+                    json={"device_id": device_id, "refresh_token": refresh_token},
+                )
             if resp.status_code == 200:
                 new_token = resp.json()["access_token"]
                 self.local_store.update_access_token(new_token)
@@ -456,13 +461,19 @@ class OGKServiceCore:
         return False
 
     def enforce_nt1_guard(self) -> bool:
-        """NT1 anti-stalkerware: Nếu Tray UI mất > 30s -> ngừng thực thi ngầm."""
+        """NT1 anti-stalkerware: Nếu Tray UI mất > 30s -> ngừng thực thi ngầm; mở lại ngay khi Tray hoạt động."""
         tray_ok = self.is_nt1_tray_visible()
+        prev_ok = self._last_nt1_tray_visible
+        self._last_nt1_tray_visible = tray_ok
+
         if not tray_ok:
-            logger.warning("NT1 guard: Tray UI not visible > 30s; pausing stealth enforcement!")
+            if prev_ok is not False:
+                logger.warning("NT1 guard: Tray UI not visible > 30s; pausing stealth enforcement!")
             self.dns_proxy.set_paused(True)
             self.app_controller.set_paused(True)
         else:
+            if prev_ok is False:
+                logger.info("NT1 guard: Tray UI restored! Resuming DNS & App enforcement immediately.")
             if not self.time_tracker.is_paused():
                 self.dns_proxy.set_paused(False)
                 self.app_controller.set_paused(False)
@@ -630,6 +641,12 @@ class OGKServiceCore:
     def _tracker_loop(self) -> None:
         while not self._stop_event.is_set():
             try:
+                prev_tray = self._last_nt1_tray_visible
+                tray_now = self.enforce_nt1_guard()
+                if prev_tray is False and tray_now is True:
+                    # Immediately report restored Tray UI status to Dashboard
+                    threading.Thread(target=self.send_heartbeat_once, daemon=True).start()
+
                 snap = self.time_tracker.tick()
                 self._last_snapshot = snap
 
@@ -682,7 +699,10 @@ class OGKServiceCore:
 
     def _heartbeat_loop(self) -> None:
         while not self._stop_event.is_set():
-            self.send_heartbeat_once()
+            try:
+                self.send_heartbeat_once()
+            except Exception as exc:
+                logger.exception("Unexpected error in heartbeat loop (continuing): %s", exc)
             self._stop_event.wait(self.heartbeat_interval_sec)
 
     def _ws_thread_entry(self) -> None:
@@ -733,6 +753,8 @@ class OGKServiceCore:
                                 )
                             )
             except Exception as exc:
+                if self._stop_event.is_set():
+                    break
                 logger.warning("WebSocket disconnected (%s); refreshing token & reconnecting in %.0fs", exc, backoff)
                 self.refresh_access_token()
                 await asyncio.sleep(backoff)

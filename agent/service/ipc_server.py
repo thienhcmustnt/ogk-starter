@@ -311,12 +311,8 @@ class LocalIPCServer:
 
         if self.local_store is not None and self.local_store._conn is not None:
             try:
-                rows = self.local_store._conn.execute(
-                    "SELECT key, value FROM kv_state WHERE key LIKE 'today_%';"
-                ).fetchall()
-                for row in rows:
-                    k = row["key"]
-                    v = int(row["value"])
+                stats = self.local_store.list_today_stats()
+                for k, v in stats.items():
                     if k == "today_blocked_count":
                         blocked_count = v
                     elif k.startswith("today_app:"):
