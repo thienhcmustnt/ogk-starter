@@ -510,6 +510,19 @@ class LocalStore:
             )
             return
 
+        # Kiểm tra quyền Administrator trước khi khóa ACL (tránh tự khóa process không có quyền Admin)
+        try:
+            import ctypes
+
+            if not ctypes.windll.shell32.IsUserAnAdmin():
+                raise PermissionError(
+                    f"Cần mở PowerShell/CMD bằng 'Run as Administrator' để ghi và khóa ACL cho {folder}."
+                )
+        except PermissionError:
+            raise
+        except Exception:
+            pass
+
         try:
             # Bước 1: Xóa quyền kế thừa, chỉ giữ quyền tường minh
             subprocess.run(
