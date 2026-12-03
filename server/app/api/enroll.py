@@ -33,6 +33,7 @@ from ..core.security import (
     sha256_hex,
 )
 from ..models.domain import AuditLog, Device, PairingCode, Policy, RevokedToken, User, utcnow
+from .ws import ws_manager
 from ..schemas.payloads import (
     CreatePairingCodeRequest,
     CreatePairingCodeResponse,
@@ -215,7 +216,7 @@ def list_child_devices(
 
 
 @router.delete("/devices/{device_id}")
-def revoke_device(
+async def revoke_device(
     device_id: str,
     request: Request,
     current_user: User = Depends(require_parent_csrf),
@@ -248,4 +249,15 @@ def revoke_device(
         )
     )
     db.commit()
+
+    # Notify active device immediately via WebSocket so it restores DNS and stops cleanly
+    await ws_manager.push_command(
+        device.id,
+        {
+            "type": "REVOKED",
+            "device_id": device.id,
+            "reason": "parent_revoked_device",
+            "revoked_at": now.isoformat(),
+        },
+    )
     return {"device_id": device.id, "status": "revoked"}

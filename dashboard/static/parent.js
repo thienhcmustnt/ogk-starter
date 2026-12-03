@@ -798,6 +798,10 @@ async function addRule(e, kind) {
   if (kind === "domain") {
     const target = document.getElementById("new-domain-target").value.trim().toLowerCase();
     const reason = document.getElementById("new-domain-reason").value.trim();
+    if (state.policy.blocked_domains.some((r) => r.target.toLowerCase() === target)) {
+      showToast(`${target} đã nằm trong danh sách chặn rồi!`, true);
+      return;
+    }
     state.policy.blocked_domains.push({ target, reason, created_by: createdBy });
     document.getElementById("new-domain-target").value = "";
     document.getElementById("new-domain-reason").value = "";

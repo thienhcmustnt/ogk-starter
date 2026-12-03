@@ -298,6 +298,7 @@ class OGKServiceCore:
 
         self._stop_event = threading.Event()
         self._http_lock = threading.RLock()
+        self._revoked_by_parent: bool = False
         self._started_monotonic: float = time.monotonic()
         self._offline_mode: bool = False
         self._last_snapshot: Optional[TimeTrackerSnapshot] = None
@@ -481,9 +482,22 @@ class OGKServiceCore:
                 self.local_store.update_access_token(new_token)
                 logger.info("Refreshed device access_token successfully")
                 return True
+            if resp.status_code == 401:
+                logger.warning("Device has been REVOKED by parent (401 on refresh)! Stopping enforcement and restoring DNS.")
+                self._handle_device_revoked()
         except Exception as exc:
             logger.warning("Failed refreshing access_token: %s", exc)
         return False
+
+    def _handle_device_revoked(self) -> None:
+        """Parent revoked this device -> immediately unblock DNS/Apps, restore Windows DNS, and stop."""
+        if self._revoked_by_parent:
+            return
+        self._revoked_by_parent = True
+        self.dns_proxy.set_paused(True)
+        self.app_controller.set_paused(True)
+        self._dns_redirector.restore()
+        self._stop_event.set()
 
     # -------------------------------------------------------------------
     # Policy Sync & HMAC Verification (Mục 3)
@@ -842,6 +856,10 @@ class OGKServiceCore:
                             continue
 
                         msg = json.loads(raw)
+                        if msg.get("type") == "REVOKED":
+                            logger.warning("Received REVOKED notification over WebSocket — restoring DNS and stopping.")
+                            self._handle_device_revoked()
+                            return
                         if msg.get("type") == "COMMAND":
                             status_str = self.handle_remote_command(msg)
                             await ws.send(
@@ -976,11 +994,29 @@ def _cli_main() -> None:
                 cwd=_PROJECT_ROOT,
             )
             logger.info("Launched OGK Tray UI automatically (pid=%s)", tray_proc.pid)
+        # Register Windows console close handler so clicking red 'X' still restores Wi-Fi DNS
+        _win_ctrl_handler = None
+        if platform.system() == "Windows":
+            try:
+                _HANDLER_FUNC = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_uint)
+
+                def _on_console_ctrl(_ctrl_type: int) -> bool:
+                    core._dns_redirector.restore()
+                    core._stop_event.set()
+                    return False
+
+                _win_ctrl_handler = _HANDLER_FUNC(_on_console_ctrl)
+                ctypes.windll.kernel32.SetConsoleCtrlHandler(_win_ctrl_handler, True)
+            except Exception:
+                pass
+
         print("OGKServiceCore running in foreground. Press Ctrl+C to stop (DNS will auto-restore).")
         try:
-            while True:
-                time.sleep(1.0)
+            while not core._stop_event.is_set():
+                time.sleep(0.5)
         except KeyboardInterrupt:
+            pass
+        finally:
             if tray_proc is not None and tray_proc.poll() is None:
                 tray_proc.terminate()
             core.stop()
