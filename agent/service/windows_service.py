@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import atexit
 import ctypes
 import hashlib
 import hmac
@@ -171,6 +172,101 @@ def configure_scm_recovery(service_name: str = "OGKAgentService") -> bool:
         return False
 
 
+class WindowsDNSRedirector:
+    """Automatically points active Windows adapters to 127.0.0.1 (and restores on exit)."""
+
+    def __init__(self) -> None:
+        self._modified_indices: list[int] = []
+        self._active: bool = False
+
+    @staticmethod
+    def _is_admin() -> bool:
+        if platform.system() != "Windows":
+            return False
+        try:
+            return bool(ctypes.windll.shell32.IsUserAnAdmin())
+        except Exception:
+            return False
+
+    def enable(self) -> bool:
+        if self._active or not self._is_admin():
+            return False
+        try:
+            ps_find = (
+                "Get-NetAdapter | Where-Object { $_.Status -eq 'Up' -and "
+                "$_.InterfaceDescription -notmatch 'Loopback|Virtual|Tailscale|TAP|VPN' } | "
+                "Select-Object -ExpandProperty ifIndex"
+            )
+            res = subprocess.run(
+                ["powershell", "-NoProfile", "-Command", ps_find],
+                capture_output=True,
+                text=True,
+                timeout=10,
+                check=False,
+            )
+            indices = [int(line.strip()) for line in res.stdout.splitlines() if line.strip().isdigit()]
+            if not indices:
+                return False
+
+            applied: list[int] = []
+            for idx in indices:
+                # Set IPv4 DNS to 127.0.0.1 and IPv6 DNS to ::1 so ISP IPv6 DNS cannot bypass OGK
+                cmd = (
+                    f"Set-DnsClientServerAddress -InterfaceIndex {idx} "
+                    f"-ServerAddresses ('127.0.0.1','::1')"
+                )
+                r = subprocess.run(
+                    ["powershell", "-NoProfile", "-Command", cmd],
+                    capture_output=True,
+                    text=True,
+                    timeout=10,
+                    check=False,
+                )
+                if r.returncode == 0:
+                    applied.append(idx)
+
+            if applied:
+                self._modified_indices = applied
+                self._active = True
+                subprocess.run(["ipconfig", "/flushdns"], capture_output=True, check=False)
+                atexit.register(self.restore)
+                logger.info(
+                    "Windows DNS redirected to 127.0.0.1 on adapter indices %s (cache flushed)",
+                    applied,
+                )
+                return True
+        except Exception as exc:
+            logger.warning("Auto Windows DNS redirect failed: %s", exc)
+        return False
+
+    def restore(self) -> None:
+        if not self._active or not self._modified_indices:
+            return
+        indices = list(self._modified_indices)
+        self._modified_indices.clear()
+        self._active = False
+        for idx in indices:
+            try:
+                subprocess.run(
+                    [
+                        "powershell",
+                        "-NoProfile",
+                        "-Command",
+                        f"Set-DnsClientServerAddress -InterfaceIndex {idx} -ResetServerAddresses",
+                    ],
+                    capture_output=True,
+                    timeout=10,
+                    check=False,
+                )
+            except Exception:
+                pass
+        try:
+            subprocess.run(["ipconfig", "/flushdns"], capture_output=True, check=False)
+        except Exception:
+            pass
+        logger.info("Restored Windows DNS back to automatic on adapter indices %s", indices)
+
+
 # ---------------------------------------------------------------------------
 # OGKServiceCore — Bộ điều phối trung tâm của Windows Service
 # ---------------------------------------------------------------------------
@@ -190,12 +286,15 @@ class OGKServiceCore:
         upstream_dns: str = "8.8.8.8",
         heartbeat_interval_sec: float = 60.0,
         nt1_startup_grace_sec: float = 30.0,
+        auto_configure_dns: bool = False,
         http_client: Optional[httpx.Client] = None,
     ) -> None:
         self.server_base_url = server_base_url.rstrip("/")
         self.cert_pin_sha256 = cert_pin_sha256
         self.heartbeat_interval_sec = heartbeat_interval_sec
         self.nt1_startup_grace_sec = nt1_startup_grace_sec
+        self.auto_configure_dns = auto_configure_dns
+        self._dns_redirector = WindowsDNSRedirector()
 
         self._stop_event = threading.Event()
         self._http_lock = threading.RLock()
@@ -619,6 +718,8 @@ class OGKServiceCore:
         self.ipc_server.start()
         if start_dns:
             self.dns_proxy.start()
+            if self.auto_configure_dns and self.dns_proxy.listen_port == 53:
+                self._dns_redirector.enable()
         self.app_controller.start()
 
         tracker_thread = threading.Thread(
@@ -769,6 +870,7 @@ class OGKServiceCore:
         except Exception:
             pass
         self.app_controller.stop()
+        self._dns_redirector.restore()
         self.dns_proxy.stop()
         self.ipc_server.stop()
         for t in self._threads:
@@ -810,6 +912,7 @@ if HAS_PYWIN32:
             self.core = OGKServiceCore(
                 server_base_url=server_url or "https://127.0.0.1:8443",
                 cert_pin_sha256=cert_pin,
+                auto_configure_dns=True,
             )
 
         def SvcStop(self) -> None:
@@ -835,6 +938,16 @@ def _cli_main() -> None:
     parser.add_argument("--enroll", default=None, help="8-character pairing code from parent dashboard")
     parser.add_argument("--child-name", default="Em", help="Child display name")
     parser.add_argument("--foreground", action="store_true", help="Run interactively without SCM")
+    parser.add_argument(
+        "--with-tray",
+        action="store_true",
+        help="Automatically launch the visible OGK Tray UI alongside foreground service (NT1)",
+    )
+    parser.add_argument(
+        "--no-auto-dns",
+        action="store_true",
+        help="Skip automatic Windows DNS redirection to 127.0.0.1",
+    )
     args, remaining = parser.parse_known_args()
 
     logging.basicConfig(
@@ -850,13 +963,26 @@ def _cli_main() -> None:
         return
 
     if args.foreground:
-        core = OGKServiceCore(server_base_url=args.server, cert_pin_sha256=args.cert_pin)
+        core = OGKServiceCore(
+            server_base_url=args.server,
+            cert_pin_sha256=args.cert_pin,
+            auto_configure_dns=not args.no_auto_dns,
+        )
         core.start()
-        print("OGKServiceCore running in foreground. Press Ctrl+C to stop.")
+        tray_proc: Optional[subprocess.Popen] = None
+        if args.with_tray:
+            tray_proc = subprocess.Popen(
+                [sys.executable, "-m", "agent.tray_ui.main_tray"],
+                cwd=_PROJECT_ROOT,
+            )
+            logger.info("Launched OGK Tray UI automatically (pid=%s)", tray_proc.pid)
+        print("OGKServiceCore running in foreground. Press Ctrl+C to stop (DNS will auto-restore).")
         try:
             while True:
                 time.sleep(1.0)
         except KeyboardInterrupt:
+            if tray_proc is not None and tray_proc.poll() is None:
+                tray_proc.terminate()
             core.stop()
         return
 
