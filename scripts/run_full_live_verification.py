@@ -46,6 +46,7 @@ if str(PROJECT_ROOT) not in sys.path:
 import httpx
 from dnslib import DNSRecord, QTYPE, RCODE
 
+from agent.service import windows_service as _ws_mod
 from agent.service.windows_service import OGKServiceCore, check_remote_cert_pin
 from agent.tray_ui.main_tray import OGKTrayApp
 from contracts.shared_schemas import EventType, TelemetryEventItem
@@ -107,7 +108,11 @@ def main() -> int:
             text=True,
         )
 
-        # Launch REAL HTTPS Uvicorn server subprocess
+        # Prevent automated harness from calling real Win+L on the developer's desktop
+        _ws_mod.lock_windows_workstation = lambda: True
+
+        # Launch REAL HTTPS Uvicorn server subprocess (redirect logs to file so pipe buffer never deadlocks)
+        uvicorn_log = open(tmp / "uvicorn.log", "w", encoding="utf-8")
         server_proc = subprocess.Popen(
             [
                 sys.executable,
@@ -125,8 +130,8 @@ def main() -> int:
             ],
             cwd=str(PROJECT_ROOT),
             env=env,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            stdout=uvicorn_log,
+            stderr=uvicorn_log,
             text=True,
         )
 
@@ -219,7 +224,40 @@ def main() -> int:
             assert live_dev["tray_visible"] is True, f"Expected tray_visible=True on Dashboard, got {live_dev}"
             print("[PASS 3/10] NT1 Guard auto-paused without Tray & auto-resumed within 2s after Tray heartbeat")
 
-            # [4] Real UDP DNS Proxy filtering (tiktok.com, subdomain, NT6, DoH canary, SafeSearch)
+            # [4] Real UDP DNS Proxy + Lock/Unlock enforcement (works 24/7 regardless of local hour!)
+            # First test LOCK_NOW -> IPC status.is_locked=True & DNS blocks google.com while NT6 stays open
+            parent_http.post(
+                f"/api/v1/commands/{device_id}",
+                json={"command": "LOCK_NOW", "payload": {"reason": "Live lock test"}},
+                headers={"X-CSRF-Token": csrf},
+            )
+            locked_ok = False
+            for _ in range(25):
+                st_lock = tray.poll_status()
+                if st_lock.is_locked and core.dns_proxy._locked:
+                    locked_ok = True
+                    break
+                time.sleep(0.15)
+            assert locked_ok, "LOCK_NOW did not lock TimeTracker & DNSProxy!"
+            assert _udp_dns_query("127.0.0.1", dns_port, "google.com").header.rcode == RCODE.NXDOMAIN
+            assert core.dns_proxy.evaluate_domain("111.gov.vn").allowed is True
+
+            # Now test UNLOCK_NOW -> unlocks even after 21:00 outside 7x48 schedule!
+            parent_http.post(
+                f"/api/v1/commands/{device_id}",
+                json={"command": "UNLOCK_NOW", "payload": {"reason": "Live unlock test"}},
+                headers={"X-CSRF-Token": csrf},
+            )
+            unlocked_ok = False
+            for _ in range(25):
+                st_unlock = tray.poll_status()
+                if not st_unlock.is_locked and not core.dns_proxy._locked:
+                    unlocked_ok = True
+                    break
+                time.sleep(0.15)
+            assert unlocked_ok, "UNLOCK_NOW did not unlock TimeTracker & DNSProxy!"
+
+            # Real UDP DNS Proxy filtering (tiktok.com, subdomain, NT6, DoH canary, SafeSearch)
             resp_tt = _udp_dns_query("127.0.0.1", dns_port, "tiktok.com")
             assert resp_tt.header.rcode == RCODE.NXDOMAIN
             resp_sub = _udp_dns_query("127.0.0.1", dns_port, "www.tiktok.com")
@@ -237,7 +275,7 @@ def main() -> int:
             # NT6 decision check (even if offline from 8.8.8.8, evaluate_domain guarantees ALLOW)
             assert core.dns_proxy.evaluate_domain("111.gov.vn").allowed is True
             assert core.dns_proxy.evaluate_domain("olm.vn").allowed is True
-            print("[PASS 4/10] Real UDP DNS Proxy: blocked tiktok.com (+NT4 popup), DoH canary NXDOMAIN, SafeSearch CNAME, NT6 allowed")
+            print("[PASS 4/10] LOCK_NOW/UNLOCK_NOW + Real UDP DNS Proxy (tiktok NXDOMAIN+NT4, DoH canary, SafeSearch CNAME, NT6 allowed)")
 
             # [5] Real-time WSS policy update: Parent blocks roblox.com -> Agent syncs via WSS < 3s
             pol_v1 = parent_http.get(f"/api/v1/policy/{child_id}").json()["policy"]
@@ -387,6 +425,10 @@ def main() -> int:
                 server_proc.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 server_proc.kill()
+            try:
+                uvicorn_log.close()
+            except Exception:
+                pass
 
 
 if __name__ == "__main__":

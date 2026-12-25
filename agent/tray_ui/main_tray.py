@@ -1366,8 +1366,9 @@ class OGKTrayApp:
         try:
             if not win.winfo_exists():
                 return
-            win.deiconify()
-            win.attributes("-fullscreen", True)
+            if win.state() == "iconic":
+                win.deiconify()
+                win.attributes("-fullscreen", True)
             win.attributes("-topmost", True)
             win.lift()
             win.after(450, self._keep_lock_overlay_on_top)
@@ -1725,7 +1726,8 @@ class OGKTrayApp:
                 pass
         if self._tk_root is not None:
             try:
-                self._tk_root.after(0, self._tk_root.quit)
+                self._tk_root.after(0, self._close_lock_overlay)
+                self._tk_root.after(10, self._tk_root.quit)
             except Exception:
                 pass
 

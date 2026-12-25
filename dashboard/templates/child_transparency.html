@@ -365,6 +365,7 @@
     let currentMe = null;
     let activeTab = "overview";
     let childDevices = [];
+    let latestPolicy = null;
     let selectedDeviceId = new URLSearchParams(window.location.search).get("device") || "";
     let childAutoRefreshTimer = null;
 
@@ -434,11 +435,64 @@
       const sel = document.getElementById("req-device-select");
       if (sel) sel.value = devId;
       renderDevicesCard();
+      renderQuotaRing();
     }
 
     function onRequestDeviceDropdownChange() {
       selectedDeviceId = document.getElementById("req-device-select").value;
       renderDevicesCard();
+      renderQuotaRing();
+    }
+
+    function renderQuotaRing() {
+      const p = latestPolicy;
+      if (!p) return;
+      const now = new Date();
+      const jsDay = now.getDay();
+      const isWeekend = jsDay === 0 || jsDay === 6;
+      const limitMin = isWeekend ? p.weekend_quota_minutes : p.weekday_quota_minutes;
+
+      const activeDevs = childDevices.filter((d) => !d.revoked_at);
+      const targetDev = activeDevs.find((d) => d.id === selectedDeviceId) || activeDevs[0];
+      const usedSec = targetDev ? (targetDev.last_quota_used_sec || 0) : 0;
+      const usedMin = Math.floor(usedSec / 60);
+      const remainMin = Math.max(0, limitMin - usedMin);
+      const pctUsed = limitMin > 0 ? Math.min(100, Math.round((usedMin / limitMin) * 100)) : 0;
+      const pctRemain = Math.max(0, 100 - pctUsed);
+
+      const ring = document.getElementById("ring-progress");
+      const offset = 314.16 * (1 - pctRemain / 100);
+      ring.style.strokeDashoffset = offset.toFixed(1);
+      ring.style.stroke = remainMin <= 10 ? "#e11d48" : remainMin <= 25 ? "#f59e0b" : "#0284c7";
+      document.getElementById("ring-big-num").textContent = String(remainMin);
+      document.getElementById("ring-unit").textContent = remainMin > 0 ? "phút còn lại" : "hết giờ hôm nay";
+
+      document.getElementById("child-daytype-pill").textContent = isWeekend ? "Cuối tuần" : "Ngày thường";
+      document.getElementById("child-used-summary").textContent = targetDev
+        ? `Trên máy ${targetDev.device_name}: đã dùng ${usedMin} / ${limitMin} phút (${pctUsed}%).`
+        : `Hạn mức hôm nay của em là ${limitMin} phút.`;
+
+      const dow = (jsDay + 6) % 7;
+      const slot = now.getHours() * 2 + (now.getMinutes() >= 30 ? 1 : 0);
+      const row = (p.schedule_matrix && p.schedule_matrix[dow]) || [];
+      const allowedNow = Boolean(row[slot]);
+      const allowedIdxs = row.map((v, i) => (v ? i : -1)).filter((i) => i >= 0);
+      const fmtSlot = (idx) => `${String(Math.floor(idx / 2)).padStart(2, "0")}:${idx % 2 === 1 ? "30" : "00"}`;
+      document.getElementById("child-schedule-window").textContent = allowedIdxs.length
+        ? `${fmtSlot(allowedIdxs[0])} – ${fmtSlot(allowedIdxs[allowedIdxs.length - 1] + 1)}`
+        : "Nghỉ hôm nay";
+
+      const pill = document.getElementById("child-schedule-pill");
+      if (!allowedNow) {
+        pill.textContent = "Ngoài khung giờ cho phép";
+        pill.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800";
+      } else if (remainMin <= 0) {
+        pill.textContent = "Hết thời lượng hôm nay";
+        pill.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800";
+      } else {
+        pill.textContent = "Đang trong giờ cho phép";
+        pill.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800";
+      }
     }
 
     function renderDevicesCard() {
@@ -573,53 +627,8 @@
 
       if (polEnv?.policy) {
         const p = polEnv.policy;
-        const now = new Date();
-        const jsDay = now.getDay();
-        const isWeekend = jsDay === 0 || jsDay === 6;
-        const limitMin = isWeekend ? p.weekend_quota_minutes : p.weekday_quota_minutes;
-
-        const activeDevs = childDevices.filter((d) => !d.revoked_at);
-        const targetDev = activeDevs.find((d) => d.id === selectedDeviceId) || activeDevs[0];
-        const usedSec = targetDev ? (targetDev.last_quota_used_sec || 0) : 0;
-        const usedMin = Math.floor(usedSec / 60);
-        const remainMin = Math.max(0, limitMin - usedMin);
-        const pctUsed = limitMin > 0 ? Math.min(100, Math.round((usedMin / limitMin) * 100)) : 0;
-        const pctRemain = Math.max(0, 100 - pctUsed);
-
-        // SVG Donut Ring (circumference = 2 * pi * 50 = 314.16)
-        const ring = document.getElementById("ring-progress");
-        const offset = 314.16 * (1 - pctRemain / 100);
-        ring.style.strokeDashoffset = offset.toFixed(1);
-        ring.style.stroke = remainMin <= 10 ? "#e11d48" : remainMin <= 25 ? "#f59e0b" : "#0284c7";
-        document.getElementById("ring-big-num").textContent = String(remainMin);
-        document.getElementById("ring-unit").textContent = remainMin > 0 ? "phút còn lại" : "hết giờ hôm nay";
-
-        document.getElementById("child-daytype-pill").textContent = isWeekend ? "Cuối tuần" : "Ngày thường";
-        document.getElementById("child-used-summary").textContent = targetDev
-          ? `Trên máy ${targetDev.device_name}: đã dùng ${usedMin} / ${limitMin} phút (${pctUsed}%).`
-          : `Hạn mức hôm nay của em là ${limitMin} phút.`;
-
-        const dow = (jsDay + 6) % 7;
-        const slot = now.getHours() * 2 + (now.getMinutes() >= 30 ? 1 : 0);
-        const row = (p.schedule_matrix && p.schedule_matrix[dow]) || [];
-        const allowedNow = Boolean(row[slot]);
-        const allowedIdxs = row.map((v, i) => (v ? i : -1)).filter((i) => i >= 0);
-        const fmtSlot = (idx) => `${String(Math.floor(idx / 2)).padStart(2, "0")}:${idx % 2 === 1 ? "30" : "00"}`;
-        document.getElementById("child-schedule-window").textContent = allowedIdxs.length
-          ? `${fmtSlot(allowedIdxs[0])} – ${fmtSlot(allowedIdxs[allowedIdxs.length - 1] + 1)}`
-          : "Nghỉ hôm nay";
-
-        const pill = document.getElementById("child-schedule-pill");
-        if (!allowedNow) {
-          pill.textContent = "Ngoài khung giờ cho phép";
-          pill.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800";
-        } else if (remainMin <= 0) {
-          pill.textContent = "Hết thời lượng hôm nay";
-          pill.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800";
-        } else {
-          pill.textContent = "Đang trong giờ cho phép";
-          pill.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800";
-        }
+        latestPolicy = p;
+        renderQuotaRing();
 
         // Rules Tab
         document.getElementById("child-pol-badge").textContent = `Phiên bản v${p.version}`;
