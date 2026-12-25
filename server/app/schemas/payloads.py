@@ -101,6 +101,7 @@ class DeviceSummary(BaseModel):
     last_heartbeat_at: Optional[datetime]
     last_policy_version: int
     last_quota_used_sec: int
+    bonus_minutes_today: int = 0
     tray_visible: bool
     revoked_at: Optional[datetime]
     ws_connected: bool = False

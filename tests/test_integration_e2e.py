@@ -173,6 +173,11 @@ def test_e2e_3_child_unlock_request_approved_dispatches_add_15m(client, seeded_a
     cmds = hb.json()["pending_commands"]
     assert any(c["command"] == "ADD_15M" and c["payload"]["minutes"] == 15 for c in cmds)
 
+    # DeviceSummary reflects bonus_minutes_today immediately for both Parent Dashboard & /child-view
+    devs = client.get(f"/api/v1/enroll/devices/{child1_id}").json()
+    match = next(d for d in devs if d["id"] == enrolled["device_id"])
+    assert match["bonus_minutes_today"] == 15
+
 
 def test_e2e_4_child_view_false_positive_report_and_parent_response(client, seeded_actors):
     child1_id = seeded_actors["child1"].id

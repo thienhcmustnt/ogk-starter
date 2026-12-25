@@ -31,6 +31,7 @@ const state = {
   donutChart: null,
   isDraggingGrid: false,
   dragPaintValue: true,
+  hasUnsavedSchedule: false,
   autoRefreshEnabled: true,
   autoRefreshTimer: null,
   pairingCountdownTimer: null,
@@ -445,8 +446,12 @@ async function refreshAll({ silent = false } = {}) {
       catalogPromise.catch(() => ({ domains: [] })),
     ]);
 
+    const prevMatrix = state.hasUnsavedSchedule ? state.policy?.schedule_matrix : null;
     state.policyEnvelope = policyEnv;
     state.policy = policyEnv.policy;
+    if (silent && prevMatrix) {
+      state.policy.schedule_matrix = prevMatrix;
+    }
     state.devices = devices;
     state.recentEvents = events;
     state.auditLogs = audits;
@@ -508,14 +513,18 @@ function renderOverview(summary, devices, events, pol) {
 
   // Today Quota Progress Bar (uses highest live quota_used_sec reported across active devices)
   const isWeekend = [0, 6].includes(new Date().getDay());
-  const limitMin = isWeekend ? pol.weekend_quota_minutes : pol.weekday_quota_minutes;
+  const baseLimitMin = isWeekend ? pol.weekend_quota_minutes : pol.weekday_quota_minutes;
+  const bonusMin = activeDevs.reduce((acc, d) => Math.max(acc, d.bonus_minutes_today || 0), 0);
+  const limitMin = baseLimitMin + bonusMin;
   const usedSec = activeDevs.reduce((acc, d) => Math.max(acc, d.last_quota_used_sec || 0), 0);
   const usedMin = Math.round(usedSec / 60);
+  const remainMin = Math.max(0, limitMin - usedMin);
   const pct = limitMin > 0 ? Math.min(100, Math.round((usedMin / limitMin) * 100)) : 0;
 
+  const bonusLabel = bonusMin > 0 ? ` (${baseLimitMin}p + ${bonusMin}p thưởng)` : "";
   document.getElementById("today-quota-desc").textContent =
     activeDevs.length > 0
-      ? `Đã dùng ${usedMin} / ${limitMin} phút (${isWeekend ? "Cuối tuần" : "Ngày thường"}) — đồng bộ từ ${activeDevs.length} thiết bị đang hoạt động.`
+      ? `Đã dùng ${usedMin} / ${limitMin} phút${bonusLabel} · Còn ${remainMin} phút (${isWeekend ? "Cuối tuần" : "Ngày thường"}).`
       : "Chưa có thiết bị nào đang hoạt động. Bấm '+ Ghép đôi máy trẻ' để kết nối.";
   document.getElementById("today-quota-pct").textContent = `${pct}%`;
   const bar = document.getElementById("today-quota-bar");
@@ -735,6 +744,7 @@ function renderScheduleGrid(matrix) {
 }
 
 function paintCell(cell, d, s, val) {
+  state.hasUnsavedSchedule = true;
   state.policy.schedule_matrix[d][s] = val;
   cell.className = `slot-cell border border-white ${
     val ? "bg-emerald-400 hover:bg-emerald-500" : "bg-slate-200 hover:bg-slate-300"
@@ -746,8 +756,17 @@ function paintCell(cell, d, s, val) {
   }
 }
 
+function setQuickQuota(minutes) {
+  const wd = document.getElementById("inp-weekday-quota");
+  const we = document.getElementById("inp-weekend-quota");
+  if (wd) wd.value = minutes;
+  if (we) we.value = Math.max(minutes, Math.round(minutes * 1.3));
+  savePolicy(`Đặt nhanh hạn mức ${minutes} phút/ngày`);
+}
+
 function applyPresetSchedule(kind) {
   if (!state.policy) return;
+  state.hasUnsavedSchedule = true;
   state.policy.schedule_matrix = Array.from({ length: 7 }, () =>
     Array.from({ length: 48 }, (_, slot) => {
       if (kind === "all") return true;
@@ -920,6 +939,7 @@ async function savePolicy(customNote = null) {
     });
     state.policyEnvelope = updated;
     state.policy = updated.policy;
+    state.hasUnsavedSchedule = false;
     document.getElementById("inp-change-note").value = "";
     showToast(`Đã lưu Policy v${updated.policy.version}, ký HMAC-SHA256 và đẩy xuống máy trẻ!`);
     refreshAll();
@@ -1272,7 +1292,7 @@ function renderDevices(devices) {
             ${wsBadge}
           </div>
           <p class="text-xs text-slate-500">
-            ${escapeHtml(d.os_version)} · Policy <strong>v${d.last_policy_version}</strong> · Dùng hôm nay: <strong>${formatDuration(d.last_quota_used_sec)}</strong> · Tray UI: ${trayBadge}
+            ${escapeHtml(d.os_version)} · Policy <strong>v${d.last_policy_version}</strong> · Dùng hôm nay: <strong>${formatDuration(d.last_quota_used_sec)}</strong>${d.bonus_minutes_today > 0 ? ` <span class="text-emerald-700 font-semibold">(+${d.bonus_minutes_today}p thưởng)</span>` : ""} · Tray UI: ${trayBadge}
           </p>
           <p class="text-[11px] text-slate-400">Nhịp tim gần nhất: ${formatDateTime(d.last_heartbeat_at)}</p>
         </div>
@@ -1284,7 +1304,7 @@ function renderDevices(devices) {
                 <button type="button" onclick="sendCommand('${d.id}', 'LOCK_NOW')" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-xl text-xs font-semibold">Khóa ngay</button>
                 <button type="button" onclick="sendCommand('${d.id}', 'UNLOCK_NOW')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-xl text-xs font-semibold">Mở khóa</button>
                 <button type="button" onclick="sendCommand('${d.id}', 'ADD_15M')" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-xl text-xs font-semibold">+15 phút</button>
-                <button type="button" onclick="sendCommand('${d.id}', 'PAUSE_2H')" class="bg-amber-500 hover:bg-amber-600 text-white px-3 py-1.5 rounded-xl text-xs font-semibold">Tạm nghỉ 2h</button>
+                <button type="button" onclick="sendCommand('${d.id}', 'PAUSE_2H')" title="Tạm dừng mọi kiểm soát/chặn trong 2 giờ (khi phụ huynh mượn máy tính của con)" class="bg-amber-500 hover:bg-amber-600 text-white px-3 py-1.5 rounded-xl text-xs font-semibold">Tạm dừng lọc 2h</button>
                 <button type="button" onclick="sendCommand('${d.id}', 'SYNC_POLICY')" class="bg-sky-600 hover:bg-sky-700 text-white px-3 py-1.5 rounded-xl text-xs font-semibold">Đồng bộ</button>
                 <button type="button" onclick="revokeDevice('${d.id}')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-xl text-xs font-medium">Thu hồi</button>
               </div>`

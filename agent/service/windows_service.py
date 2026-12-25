@@ -669,6 +669,8 @@ class OGKServiceCore:
         if cmd_name == RemoteCommandType.LOCK_NOW.value:
             reason = str(payload.get("reason") or "Phụ huynh đã yêu cầu khóa máy ngay.")
             self.time_tracker.force_lock(reason)
+            self.dns_proxy.set_paused(False)
+            self.app_controller.set_paused(False)
             self.dns_proxy.set_locked(True)
             self._last_snapshot = self.time_tracker.tick(is_user_idle=True, is_workstation_locked=False)
             self.ipc_server.push_block_notice(
@@ -683,6 +685,8 @@ class OGKServiceCore:
             lock_windows_workstation()
         elif cmd_name == RemoteCommandType.UNLOCK_NOW.value:
             self.time_tracker.force_unlock()
+            self.dns_proxy.set_paused(False)
+            self.app_controller.set_paused(False)
             self.dns_proxy.set_locked(False)
             self._last_snapshot = self.time_tracker.tick(is_user_idle=True, is_workstation_locked=False)
         elif cmd_name == RemoteCommandType.ADD_15M.value:

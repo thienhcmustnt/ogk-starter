@@ -116,6 +116,9 @@
               <span id="child-daytype-pill" class="px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600">
                 Hôm nay
               </span>
+              <span id="child-bonus-pill" class="hidden px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800">
+                +0p thưởng
+              </span>
             </div>
 
             <div>
@@ -450,10 +453,12 @@
       const now = new Date();
       const jsDay = now.getDay();
       const isWeekend = jsDay === 0 || jsDay === 6;
-      const limitMin = isWeekend ? p.weekend_quota_minutes : p.weekday_quota_minutes;
+      const baseLimitMin = isWeekend ? p.weekend_quota_minutes : p.weekday_quota_minutes;
 
       const activeDevs = childDevices.filter((d) => !d.revoked_at);
       const targetDev = activeDevs.find((d) => d.id === selectedDeviceId) || activeDevs[0];
+      const bonusMin = targetDev ? (targetDev.bonus_minutes_today || 0) : 0;
+      const limitMin = baseLimitMin + bonusMin;
       const usedSec = targetDev ? (targetDev.last_quota_used_sec || 0) : 0;
       const usedMin = Math.floor(usedSec / 60);
       const remainMin = Math.max(0, limitMin - usedMin);
@@ -468,8 +473,17 @@
       document.getElementById("ring-unit").textContent = remainMin > 0 ? "phút còn lại" : "hết giờ hôm nay";
 
       document.getElementById("child-daytype-pill").textContent = isWeekend ? "Cuối tuần" : "Ngày thường";
+      const bonusPill = document.getElementById("child-bonus-pill");
+      if (bonusMin > 0) {
+        bonusPill.textContent = `+${bonusMin} phút ba mẹ thưởng`;
+        bonusPill.classList.remove("hidden");
+      } else {
+        bonusPill.classList.add("hidden");
+      }
+
+      const bonusText = bonusMin > 0 ? ` (${baseLimitMin}p + ${bonusMin}p thưởng)` : "";
       document.getElementById("child-used-summary").textContent = targetDev
-        ? `Trên máy ${targetDev.device_name}: đã dùng ${usedMin} / ${limitMin} phút (${pctUsed}%).`
+        ? `Trên máy ${targetDev.device_name}: đã dùng ${usedMin} / ${limitMin} phút${bonusText} (${pctUsed}%).`
         : `Hạn mức hôm nay của em là ${limitMin} phút.`;
 
       const dow = (jsDay + 6) % 7;

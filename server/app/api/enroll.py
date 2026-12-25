@@ -11,8 +11,8 @@ from __future__ import annotations
 
 import json
 import secrets
-from datetime import timedelta, timezone
-from typing import List
+from datetime import datetime, timedelta, timezone
+from typing import Dict, List
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
@@ -32,7 +32,7 @@ from ..core.security import (
     require_parent_csrf,
     sha256_hex,
 )
-from ..models.domain import AuditLog, Device, PairingCode, Policy, RevokedToken, User, utcnow
+from ..models.domain import AuditLog, Device, PairingCode, PendingCommand, Policy, RevokedToken, User, utcnow
 from .ws import ws_manager
 from ..schemas.payloads import (
     CreatePairingCodeRequest,
@@ -199,6 +199,34 @@ def list_child_devices(
 ) -> List[DeviceSummary]:
     get_authorized_child(child_id, current_user, db, allow_child_view=True)
     devices = db.query(Device).filter(Device.child_id == child_id).order_by(Device.enrolled_at.desc()).all()
+
+    # Sum today's ADD_15M / bonus minutes granted to each device (anchored to local midnight -> UTC)
+    local_midnight_utc = (
+        datetime.now()
+        .astimezone()
+        .replace(hour=0, minute=0, second=0, microsecond=0)
+        .astimezone(timezone.utc)
+        .replace(tzinfo=None)
+    )
+    bonus_by_dev: Dict[str, int] = {}
+    dev_ids = [d.id for d in devices]
+    if dev_ids:
+        add_cmds = (
+            db.query(PendingCommand.device_id, PendingCommand.payload_json)
+            .filter(
+                PendingCommand.device_id.in_(dev_ids),
+                PendingCommand.command == "ADD_15M",
+                PendingCommand.created_at >= local_midnight_utc,
+            )
+            .all()
+        )
+        for d_id, p_json in add_cmds:
+            try:
+                mins = int(json.loads(p_json or "{}").get("minutes", 15))
+            except Exception:
+                mins = 15
+            bonus_by_dev[d_id] = bonus_by_dev.get(d_id, 0) + max(0, mins)
+
     return [
         DeviceSummary(
             id=d.id,
@@ -208,6 +236,7 @@ def list_child_devices(
             last_heartbeat_at=d.last_heartbeat_at,
             last_policy_version=d.last_policy_version,
             last_quota_used_sec=d.last_quota_used_sec,
+            bonus_minutes_today=bonus_by_dev.get(d.id, 0),
             tray_visible=d.tray_visible,
             revoked_at=d.revoked_at,
             ws_connected=ws_manager.is_connected(d.id),
