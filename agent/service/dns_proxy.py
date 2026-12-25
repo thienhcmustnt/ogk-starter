@@ -217,6 +217,7 @@ class DNSProxyServer:
         self._policy: Optional[PolicyConfigPayload] = None
         self._lock = threading.Lock()
         self._paused: bool = False
+        self._locked: bool = False
         self._offline_expired: bool = False
         self._exceeded_categories: Set[str] = set()
 
@@ -246,6 +247,11 @@ class DNSProxyServer:
         """Tạm dừng lọc (NT1 tray-not-visible guard hoặc PAUSE_2H)."""
         with self._lock:
             self._paused = paused
+
+    def set_locked(self, locked: bool) -> None:
+        """Khóa mạng ngoài NT6 khi máy đang ở trạng thái bị khóa (LOCK_NOW / hết giờ / ngoài lịch)."""
+        with self._lock:
+            self._locked = locked
 
     def set_offline_expired(self, expired: bool) -> None:
         """Đánh dấu đã quá `offline_expiry_days` mất kết nối Server."""
@@ -287,8 +293,18 @@ class DNSProxyServer:
         with self._lock:
             policy = self._policy
             paused = self._paused
+            locked = self._locked
             offline_expired = self._offline_expired
             exceeded_categories = set(self._exceeded_categories)
+
+        # 1b. Khi máy đang bị khóa (hết giờ / ngoài lịch / LOCK_NOW) -> chặn toàn bộ web ngoài NT6
+        if locked and not paused:
+            return DNSFilterDecision(
+                allowed=False,
+                action="BLOCK_NXDOMAIN",
+                reason="Máy tính đang ở chế độ khóa (hết giờ sử dụng hoặc phụ huynh tạm khóa).",
+                created_by="OGK Lock Enforcement",
+            )
 
         # 2. DoH Canary (luôn trả NXDOMAIN để trình duyệt rơi về DNS hệ thống)
         if _match_domain_set(domain, self.catalog.doh_canary_domains):

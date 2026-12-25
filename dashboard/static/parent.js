@@ -1370,12 +1370,16 @@ function renderRequests(reqs) {
           : "bg-amber-100 text-amber-800";
       const typeLabel = r.request_type === "unlock_request" ? "Xin thêm giờ" : "Báo chặn nhầm";
       const isUnlock = r.request_type === "unlock_request";
+      const devBadge = r.device_name
+        ? `<span class="px-2 py-0.5 rounded-md bg-sky-50 text-sky-800 border border-sky-200 font-mono text-[11px] font-semibold">Máy: ${escapeHtml(r.device_name)}</span>`
+        : "";
       return `<div class="border border-slate-200 rounded-2xl p-4 space-y-2.5 bg-slate-50/40">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-2 text-xs">
             <span class="px-2.5 py-0.5 rounded-full font-semibold ${badgeCls}">${escapeHtml(r.status)}</span>
             <strong class="text-slate-800">${typeLabel}</strong>
             <code class="bg-white border border-slate-200 px-1.5 py-0.5 rounded">${escapeHtml(r.subject)}</code>
+            ${devBadge}
           </div>
           <span class="text-[11px] text-slate-400">${formatDateTime(r.created_at)}</span>
         </div>

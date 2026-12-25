@@ -398,6 +398,9 @@ class OGKTrayApp:
         self._grace_bar: Optional[ttk.Progressbar] = None
         self._grace_remaining_local: int = 0
         self._grace_total_local: int = 60
+        self._lock_overlay: Optional[tk.Toplevel] = None
+        self._lock_reason_label: Optional[tk.Label] = None
+        self._lock_feedback_label: Optional[tk.Label] = None
 
         self._records_dialog: Optional[tk.Toplevel] = None
         self._today_dialog: Optional[tk.Toplevel] = None
@@ -1342,28 +1345,227 @@ class OGKTrayApp:
         except Exception as exc:
             logger.debug("Could not update tray icon visual: %s", exc)
 
+    # ------------------------------------------------------------------
+    # Full-Screen Lock Overlay (Enforces LOCK_NOW / Quota / 7x48 Schedule)
+    # ------------------------------------------------------------------
+    def _close_lock_overlay(self) -> None:
+        if self._lock_overlay is not None:
+            try:
+                if self._lock_overlay.winfo_exists():
+                    self._lock_overlay.destroy()
+            except Exception:
+                pass
+        self._lock_overlay = None
+        self._lock_reason_label = None
+        self._lock_feedback_label = None
+
+    def _keep_lock_overlay_on_top(self) -> None:
+        win = self._lock_overlay
+        if win is None or not self._was_locked or self._stop_event.is_set():
+            return
+        try:
+            if not win.winfo_exists():
+                return
+            win.deiconify()
+            win.attributes("-fullscreen", True)
+            win.attributes("-topmost", True)
+            win.lift()
+            win.after(450, self._keep_lock_overlay_on_top)
+        except Exception:
+            pass
+
+    def _show_or_update_lock_overlay(self, status: LocalIPCStatusResponse) -> None:
+        reason_text = (
+            status.lock_reason
+            or "Đã hết thời gian sử dụng hôm nay hoặc phụ huynh đã tạm khóa máy."
+        )
+        if self._lock_overlay is not None and self._lock_overlay.winfo_exists():
+            if self._lock_reason_label is not None:
+                self._lock_reason_label.config(text=reason_text)
+            try:
+                self._lock_overlay.attributes("-topmost", True)
+                self._lock_overlay.lift()
+            except Exception:
+                pass
+            return
+
+        if self._tk_root is None:
+            return
+
+        win = tk.Toplevel(self._tk_root)
+        win.title("OGK — Máy tính đang tạm nghỉ ngơi")
+        win.configure(bg="#0f172a")
+        win.attributes("-fullscreen", True)
+        win.attributes("-topmost", True)
+        win.protocol("WM_DELETE_WINDOW", lambda: None)
+        win.bind("<Alt-F4>", lambda _e: "break")
+        win.bind("<Escape>", lambda _e: "break")
+        self._lock_overlay = win
+
+        container = tk.Frame(win, bg="#0f172a")
+        container.place(relx=0.5, rely=0.5, anchor="center")
+
+        card = tk.Frame(container, bg="#ffffff", padx=34, pady=28, bd=0, highlightthickness=2, highlightbackground="#38bdf8")
+        card.pack()
+
+        tk.Label(
+            card,
+            text="OGK · BẢO VỆ & ĐỒNG HÀNH",
+            bg="#e0f2fe",
+            fg="#0369a1",
+            font=("Segoe UI", 9, "bold"),
+            padx=12,
+            pady=4,
+        ).pack(pady=(0, 12))
+
+        tk.Label(
+            card,
+            text=f"{status.child_name} ơi, đến giờ cho máy tính nghỉ ngơi rồi!",
+            bg="#ffffff",
+            fg="#0f172a",
+            font=("Segoe UI", 18, "bold"),
+            wraplength=540,
+            justify="center",
+        ).pack(pady=(0, 10))
+
+        reason_box = tk.Frame(card, bg="#fef2f2", padx=16, pady=12, highlightthickness=1, highlightbackground="#fecaca")
+        reason_box.pack(fill="x", pady=(0, 16))
+        tk.Label(
+            reason_box,
+            text="Lý do tạm khóa (NT4):",
+            bg="#fef2f2",
+            fg="#991b1b",
+            font=("Segoe UI", 9, "bold"),
+            anchor="w",
+        ).pack(fill="x")
+        self._lock_reason_label = tk.Label(
+            reason_box,
+            text=reason_text,
+            bg="#fef2f2",
+            fg="#7f1d1d",
+            font=("Segoe UI", 11, "bold"),
+            wraplength=500,
+            justify="left",
+            anchor="w",
+        )
+        self._lock_reason_label.pack(fill="x", pady=(3, 0))
+
+        # Built-in NT3 Request Box directly on Lock Screen
+        req_box = tk.Frame(card, bg="#eef2ff", padx=16, pady=14, highlightthickness=1, highlightbackground="#c7d2fe")
+        req_box.pack(fill="x", pady=(0, 14))
+        tk.Label(
+            req_box,
+            text="Cần làm nốt bài tập? Em gửi lời nhắn xin thêm giờ ngay tại đây (NT3):",
+            bg="#eef2ff",
+            fg="#312e81",
+            font=("Segoe UI", 10, "bold"),
+            anchor="w",
+        ).pack(fill="x", pady=(0, 8))
+
+        msg_var = tk.StringVar(value="Ba mẹ ơi cho con xin thêm 15 phút để làm nốt bài tập ạ!")
+        entry = tk.Entry(
+            req_box,
+            textvariable=msg_var,
+            font=("Segoe UI", 10),
+            bg="#ffffff",
+            fg="#0f172a",
+            relief="solid",
+            bd=1,
+            width=56,
+        )
+        entry.pack(fill="x", ipady=6, pady=(0, 8))
+
+        feedback_lbl = tk.Label(
+            req_box,
+            text="",
+            bg="#eef2ff",
+            fg="#047857",
+            font=("Segoe UI", 9, "bold"),
+            anchor="w",
+            wraplength=500,
+        )
+        self._lock_feedback_label = feedback_lbl
+
+        def _send_unlock_req() -> None:
+            txt = msg_var.get().strip()
+            if len(txt) < 2:
+                feedback_lbl.config(text="Em hãy viết lời nhắn ngắn gửi ba mẹ nhé!", fg="#b91c1c")
+                return
+            feedback_lbl.config(text="Đang gửi lời nhắn cho ba mẹ...", fg="#4338ca")
+
+            def _worker() -> None:
+                try:
+                    self.submit_child_request("unlock_request", "daily_quota", txt, 15)
+                    self._dispatch_ui(
+                        lambda: feedback_lbl.config(
+                            text="Đã gửi lời nhắn! Máy sẽ tự mở ngay lập tức khi ba mẹ bấm Duyệt / +15 phút.",
+                            fg="#047857",
+                        )
+                    )
+                except Exception as exc:
+                    self._dispatch_ui(
+                        lambda e=exc: feedback_lbl.config(
+                            text=f"Chưa gửi được lúc này ({e}). Thử lại sau vài giây nhé.",
+                            fg="#b91c1c",
+                        )
+                    )
+
+            threading.Thread(target=_worker, daemon=True).start()
+
+        tk.Button(
+            req_box,
+            text="Gửi yêu cầu xin thêm 15 phút cho ba mẹ",
+            bg="#4f46e5",
+            fg="#ffffff",
+            activebackground="#4338ca",
+            activeforeground="#ffffff",
+            font=("Segoe UI", 10, "bold"),
+            padx=16,
+            pady=8,
+            relief="flat",
+            cursor="hand2",
+            command=_send_unlock_req,
+        ).pack(anchor="w")
+        feedback_lbl.pack(fill="x", pady=(6, 0))
+
+        # NT6 Emergency Safety Banner directly visible on Lock Screen
+        nt6_box = tk.Frame(card, bg="#fffbeb", padx=14, pady=10, highlightthickness=1, highlightbackground="#fde68a")
+        nt6_box.pack(fill="x", pady=(0, 8))
+        tk.Label(
+            nt6_box,
+            text="An toàn ưu tiên (NT6): Tổng đài quốc gia bảo vệ trẻ em 111 (miễn phí 24/7) · Cứu hộ 113 / 114 / 115 luôn sẵn sàng.",
+            bg="#fffbeb",
+            fg="#92400e",
+            font=("Segoe UI", 9, "bold"),
+            wraplength=500,
+            justify="left",
+            anchor="w",
+        ).pack(fill="x")
+
+        tk.Label(
+            card,
+            text="Màn hình sẽ tự động mở lại ngay khi ba mẹ bấm 'Mở khóa', '+15 phút' hoặc 'Tạm nghỉ 2h' trên Web Phụ huynh.",
+            bg="#ffffff",
+            fg="#64748b",
+            font=("Segoe UI", 9),
+        ).pack(pady=(4, 0))
+
+        win.focus_force()
+        win.after(450, self._keep_lock_overlay_on_top)
+
     def _handle_status_update(self, status: LocalIPCStatusResponse) -> None:
         remaining_min = max(0, status.quota_remaining_seconds // 60)
 
         if status.is_locked:
             self._update_tray_visuals("locked", f"OGK — Đã khóa ({status.child_name})")
             self._dispatch_ui(self._close_grace_window)
-            if not self._was_locked:
-                self._was_locked = True
-                self.show_block_explanation_popup(
-                    LocalIPCBlockNotice(
-                        kind="quota",
-                        subject="daily_quota",
-                        reason=status.lock_reason or "Đã hết thời gian sử dụng hôm nay hoặc phụ huynh tạm khóa máy.",
-                        created_by="Chính sách OGK",
-                        occurred_at=_utc_now(),
-                        can_request_unlock=True,
-                        can_report_false_positive=False,
-                    )
-                )
+            self._was_locked = True
+            self._dispatch_ui(lambda s=status: self._show_or_update_lock_overlay(s))
             return
 
-        self._was_locked = False
+        if self._was_locked:
+            self._was_locked = False
+            self._dispatch_ui(self._close_lock_overlay)
 
         if status.in_grace_period:
             self._update_tray_visuals("warning", f"OGK — Ân hạn lưu bài: {status.grace_remaining_seconds}s")
@@ -1423,7 +1625,7 @@ class OGKTrayApp:
 
             status_interval = (
                 GRACE_POLL_INTERVAL_SEC
-                if (self._last_status and self._last_status.in_grace_period)
+                if (self._last_status and (self._last_status.in_grace_period or self._last_status.is_locked))
                 else STATUS_POLL_INTERVAL_SEC
             )
             if now - last_status >= status_interval:
@@ -1440,6 +1642,8 @@ class OGKTrayApp:
                 try:
                     notices = self.poll_notifications()
                     for notice in notices:
+                        if self._was_locked:
+                            continue
                         if self._should_display_notice(notice):
                             self.show_block_explanation_popup(notice)
                 except Exception as exc:

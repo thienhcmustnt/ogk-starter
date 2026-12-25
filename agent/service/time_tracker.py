@@ -85,7 +85,7 @@ class TimeTracker:
     ) -> None:
         self._monotonic = monotonic_fn
         self._local_tz_offset = local_tz_offset
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
 
         self._policy: Optional[PolicyConfigPayload] = None
         self._last_monotonic: float = self._monotonic()
@@ -99,11 +99,12 @@ class TimeTracker:
         self._synced_server_utc: Optional[datetime] = None
         self._synced_at_mono: Optional[float] = None
 
-        # Trạng thái khóa / tạm nghỉ
+        # Trạng thái khóa / tạm nghỉ / gia hạn tạm ngoài khung giờ
         self._forced_locked: bool = False
         self._forced_lock_reason: Optional[str] = None
         self._grace_started_monotonic: Optional[float] = None
         self._pause_until_monotonic: Optional[float] = None
+        self._schedule_override_until_mono: Optional[float] = None
 
     def update_policy(self, policy: PolicyConfigPayload) -> None:
         with self._lock:
@@ -137,11 +138,31 @@ class TimeTracker:
         return utc_now.astimezone()
 
     def grant_bonus_minutes(self, minutes: int) -> None:
+        extra_sec = max(0, int(minutes)) * 60
+        now_mono = self._monotonic()
+        local_dt = self.get_authoritative_local_dt()
         with self._lock:
-            self._bonus_seconds_today += max(0, minutes) * 60
+            self._bonus_seconds_today += extra_sec
+            # Nếu trẻ đã dùng vượt hoặc chạm hạn mức cũ, đảm bảo còn tối thiểu đủ `extra_sec`
+            base_min = 90
+            if self._policy is not None:
+                base_min = (
+                    self._policy.weekend_quota_minutes
+                    if local_dt.weekday() >= 5
+                    else self._policy.weekday_quota_minutes
+                )
+            current_limit = base_min * 60 + self._bonus_seconds_today
+            used = int(self._active_seconds_today)
+            if current_limit - used < extra_sec:
+                self._bonus_seconds_today += extra_sec - (current_limit - used)
+
             self._forced_locked = False
             self._forced_lock_reason = None
             self._grace_started_monotonic = None
+            # Cho phép dùng tạm thời ngay cả khi đang ngoài khung giờ lịch 7x48 (VD sau 21:00)
+            if extra_sec > 0:
+                prev_until = self._schedule_override_until_mono or now_mono
+                self._schedule_override_until_mono = max(prev_until, now_mono) + extra_sec
             # Cho phép cảnh báo lại nếu cần sau khi được cộng giờ
             self._warned_minutes_today.clear()
 
@@ -150,12 +171,30 @@ class TimeTracker:
             self._forced_locked = True
             self._forced_lock_reason = reason
             self._pause_until_monotonic = None
+            self._schedule_override_until_mono = None
 
     def force_unlock(self) -> None:
+        now_mono = self._monotonic()
+        local_dt = self.get_authoritative_local_dt()
         with self._lock:
             self._forced_locked = False
             self._forced_lock_reason = None
             self._grace_started_monotonic = None
+            # Mở tạm ngoài khung giờ lịch tuần tối thiểu 60 phút để nút "Mở khóa" luôn có hiệu lực ngay
+            self._schedule_override_until_mono = max(
+                self._schedule_override_until_mono or 0.0,
+                now_mono + 3600.0,
+            )
+            # Nếu quota ngày đã về 0 thì cộng tối thiểu 15 phút để máy thực sự mở được
+            if self._policy is not None:
+                base_min = (
+                    self._policy.weekend_quota_minutes
+                    if local_dt.weekday() >= 5
+                    else self._policy.weekday_quota_minutes
+                )
+                limit_sec = base_min * 60 + self._bonus_seconds_today
+                if int(self._active_seconds_today) >= limit_sec:
+                    self._bonus_seconds_today += (int(self._active_seconds_today) - limit_sec) + 15 * 60
 
     def pause_for_hours(self, hours: float = 2.0) -> None:
         """Chế độ 'tạm nghỉ của phụ huynh' (PAUSE_2H — F4)."""
@@ -281,8 +320,15 @@ class TimeTracker:
                     warning_minute_triggered=None,
                 )
 
-            # 5. Kiểm tra ma trận lịch tuần 7x48
-            if policy is not None:
+            # 5. Kiểm tra ma trận lịch tuần 7x48 (trừ khi phụ huynh vừa gia hạn/mở khóa tạm)
+            in_schedule_override = (
+                self._schedule_override_until_mono is not None
+                and now_mono < self._schedule_override_until_mono
+            )
+            if self._schedule_override_until_mono is not None and not in_schedule_override:
+                self._schedule_override_until_mono = None
+
+            if policy is not None and not in_schedule_override:
                 day_idx = local_dt.weekday()
                 slot_idx = local_dt.hour * 2 + (1 if local_dt.minute >= 30 else 0)
                 if not bool(policy.schedule_matrix[day_idx][slot_idx]):

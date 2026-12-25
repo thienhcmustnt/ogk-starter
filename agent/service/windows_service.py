@@ -669,6 +669,8 @@ class OGKServiceCore:
         if cmd_name == RemoteCommandType.LOCK_NOW.value:
             reason = str(payload.get("reason") or "Phụ huynh đã yêu cầu khóa máy ngay.")
             self.time_tracker.force_lock(reason)
+            self.dns_proxy.set_locked(True)
+            self._last_snapshot = self.time_tracker.tick(is_user_idle=True, is_workstation_locked=False)
             self.ipc_server.push_block_notice(
                 LocalIPCBlockNotice(
                     kind="schedule",
@@ -681,9 +683,13 @@ class OGKServiceCore:
             lock_windows_workstation()
         elif cmd_name == RemoteCommandType.UNLOCK_NOW.value:
             self.time_tracker.force_unlock()
+            self.dns_proxy.set_locked(False)
+            self._last_snapshot = self.time_tracker.tick(is_user_idle=True, is_workstation_locked=False)
         elif cmd_name == RemoteCommandType.ADD_15M.value:
             minutes = int(payload.get("minutes", 15))
             self.time_tracker.grant_bonus_minutes(minutes)
+            self.dns_proxy.set_locked(False)
+            self._last_snapshot = self.time_tracker.tick(is_user_idle=True, is_workstation_locked=False)
             self._on_telemetry_event(
                 TelemetryEventItem(
                     idempotency_key=f"override_{uuid.uuid4().hex[:16]}",
@@ -697,8 +703,10 @@ class OGKServiceCore:
             self.local_store.purge_local_cache()
         elif cmd_name == RemoteCommandType.PAUSE_2H.value:
             self.time_tracker.pause_for_hours(2.0)
+            self.dns_proxy.set_locked(False)
             self.dns_proxy.set_paused(True)
             self.app_controller.set_paused(True)
+            self._last_snapshot = self.time_tracker.tick(is_user_idle=True, is_workstation_locked=False)
         elif cmd_name == RemoteCommandType.SYNC_POLICY.value:
             self.sync_policy()
 
@@ -764,6 +772,7 @@ class OGKServiceCore:
 
                 snap = self.time_tracker.tick()
                 self._last_snapshot = snap
+                self.dns_proxy.set_locked(bool(snap.is_locked and tray_now))
 
                 if snap.warning_minute_triggered is not None:
                     self.ipc_server.push_quota_warning(snap.warning_minute_triggered)
@@ -989,7 +998,8 @@ def _cli_main() -> None:
         core.start()
         tray_proc: Optional[subprocess.Popen] = None
         if args.with_tray:
-            portal_url = f"{args.server.rstrip('/')}/child-view"
+            dev_id = core.local_store.get_device_id()
+            portal_url = f"{args.server.rstrip('/')}/child-view" + (f"?device={dev_id}" if dev_id else "")
             tray_proc = subprocess.Popen(
                 [sys.executable, "-m", "agent.tray_ui.main_tray", "--portal-url", portal_url],
                 cwd=_PROJECT_ROOT,

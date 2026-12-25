@@ -193,11 +193,12 @@ async def _apply_false_positive_unblock(
     return unblocked_target
 
 
-def _to_out(row: ChildRequest) -> ChildRequestOut:
+def _to_out(row: ChildRequest, device_name: Optional[str] = None) -> ChildRequestOut:
     return ChildRequestOut(
         id=row.id,
         child_id=row.child_id,
         device_id=row.device_id,
+        device_name=device_name,
         request_type=row.request_type,
         subject=row.subject,
         message=row.message,
@@ -249,6 +250,16 @@ def submit_child_request(
                 raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="child_id is required")
             child = get_authorized_child(body.child_id, user, db, allow_child_view=True)
             target_child_id = child.id
+
+        # Optional device_id selected on /child-view (validated against child ownership — Anti-IDOR)
+        if body.device_id:
+            dev = (
+                db.query(Device)
+                .filter(Device.id == body.device_id, Device.child_id == target_child_id)
+                .first()
+            )
+            if dev is not None:
+                source_device_id = dev.id
     else:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
 
@@ -279,7 +290,11 @@ def submit_child_request(
 
     db.commit()
     db.refresh(req_row)
-    return _to_out(req_row)
+    dev_name = None
+    if req_row.device_id:
+        d = db.query(Device.device_name).filter(Device.id == req_row.device_id).first()
+        dev_name = d[0] if d else None
+    return _to_out(req_row, device_name=dev_name)
 
 
 @router.get("/{child_id}", response_model=List[ChildRequestOut])
@@ -295,7 +310,16 @@ def list_child_requests(
         .order_by(ChildRequest.created_at.desc(), ChildRequest.id.desc())
         .all()
     )
-    return [_to_out(r) for r in rows]
+    dev_ids = {r.device_id for r in rows if r.device_id}
+    dev_map = {}
+    if dev_ids:
+        dev_map = {
+            d_id: d_name
+            for d_id, d_name in db.query(Device.id, Device.device_name)
+            .filter(Device.id.in_(dev_ids))
+            .all()
+        }
+    return [_to_out(r, device_name=dev_map.get(r.device_id)) for r in rows]
 
 
 @router.post("/{request_id}/decision", response_model=ChildRequestOut)

@@ -193,6 +193,7 @@ class EventBatchResponse(BaseModel):
 # ---------------------------------------------------------------------------
 class CreateChildRequestPayload(BaseModel):
     child_id: Optional[int] = None
+    device_id: Optional[str] = None
     request_type: ChildRequestType
     subject: str = Field(..., min_length=1, max_length=253)
     message: str = Field(..., min_length=2, max_length=500)
@@ -223,6 +224,7 @@ class ChildRequestOut(BaseModel):
     id: int
     child_id: int
     device_id: Optional[str]
+    device_name: Optional[str] = None
     request_type: str
     subject: str
     message: str

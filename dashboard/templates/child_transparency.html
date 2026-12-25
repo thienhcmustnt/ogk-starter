@@ -3,234 +3,374 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OGK — Góc minh bạch dành cho em</title>
+  <title>OGK — Góc đồng hành của em</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: "Segoe UI", system-ui, -apple-system, sans-serif; }
+    .tab-btn { transition: all 0.15s ease; }
+    .tab-btn.active { background: #0f172a; color: #ffffff; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.16); }
+    .tab-btn:not(.active) { background: #ffffff; color: #475569; border: 1px solid #e2e8f0; }
+    .tab-btn:not(.active):hover { background: #f8fafc; color: #0f172a; }
+    .dev-card { transition: all 0.15s ease; }
+    .dev-card.selected { border-color: #0284c7; background: #f0f9ff; box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.15); }
+  </style>
 </head>
-<body class="bg-gradient-to-b from-sky-50 via-white to-emerald-50 text-slate-800 min-h-screen">
-  <main class="max-w-3xl mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-4 sm:space-y-5">
+<body class="bg-slate-100 text-slate-800 min-h-screen">
 
-    <!-- Friendly Hero Header with Companion SVG Mascot -->
-    <header class="bg-white rounded-2xl shadow-sm p-4 sm:p-6 border-l-4 border-sky-500 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-      <div class="flex items-center gap-3.5">
-        <!-- Friendly Companion Shield Mascot SVG -->
-        <div class="shrink-0 w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-sky-100 flex items-center justify-center" aria-hidden="true">
+  <!-- Clean Top Navigation Bar -->
+  <nav class="bg-white/95 backdrop-blur border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-sky-600 flex items-center justify-center shrink-0 shadow-sm" aria-hidden="true">
+          <svg viewBox="0 0 64 64" class="w-7 h-7">
+            <path d="M32 6 L52 14 V30 C52 44 43 54 32 58 C21 54 12 44 12 30 V14 Z" fill="#ffffff" />
+            <circle cx="25" cy="29" r="3.6" fill="#0284c7" />
+            <circle cx="39" cy="29" r="3.6" fill="#0284c7" />
+            <path d="M24 39 Q32 45 40 39" fill="none" stroke="#0284c7" stroke-width="3.2" stroke-linecap="round" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-slate-900 text-base sm:text-lg truncate">Góc đồng hành OGK</h1>
+            <span id="nav-child-pill" class="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-100 text-sky-800"></span>
+          </div>
+          <p class="text-[11px] sm:text-xs text-slate-500 truncate">Minh bạch hai chiều (NT1–NT6) · Em thấy đúng những gì ba mẹ thấy</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="nav-refresh-btn" type="button" onclick="refreshChildPortal()" class="hidden text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg font-medium">
+          Làm mới
+        </button>
+        <a href="/" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg font-medium whitespace-nowrap">
+          Trang Phụ huynh
+        </a>
+        <button id="nav-logout-btn" type="button" onclick="childLogout()" class="hidden text-xs bg-rose-50 hover:bg-rose-100 text-rose-700 px-3 py-1.5 rounded-lg font-semibold">
+          Đăng xuất
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="max-w-5xl mx-auto px-4 py-6 space-y-5">
+
+    <!-- Login View (Clean Centered Card) -->
+    <section id="child-login-box" class="max-w-md mx-auto bg-white rounded-3xl shadow-sm border border-slate-200 p-6 sm:p-8 space-y-5 mt-4">
+      <div class="text-center space-y-2">
+        <div class="w-16 h-16 mx-auto rounded-2xl bg-sky-100 flex items-center justify-center">
           <svg viewBox="0 0 64 64" class="w-11 h-11">
             <path d="M32 6 L52 14 V30 C52 44 43 54 32 58 C21 54 12 44 12 30 V14 Z" fill="#0284c7" />
             <path d="M32 10 L48 16.5 V30 C48 41 40.5 49.5 32 53 C23.5 49.5 16 41 16 30 V16.5 Z" fill="#e0f2fe" />
-            <circle cx="25" cy="29" r="4" fill="#0f172a" />
-            <circle cx="39" cy="29" r="4" fill="#0f172a" />
-            <circle cx="26.2" cy="27.8" r="1.4" fill="#ffffff" />
-            <circle cx="40.2" cy="27.8" r="1.4" fill="#ffffff" />
+            <circle cx="25" cy="29" r="3.6" fill="#0f172a" />
+            <circle cx="39" cy="29" r="3.6" fill="#0f172a" />
             <path d="M25 38 Q32 44 39 38" fill="none" stroke="#0284c7" stroke-width="3" stroke-linecap="round" />
           </svg>
         </div>
+        <h2 class="text-xl font-bold text-slate-900">Chào em! Xem góc học tập hôm nay</h2>
+        <p class="text-xs text-slate-500">Tài khoản minh bạch đã điền sẵn để em xem thời gian còn lại, máy đang dùng và gửi lời nhắn cho ba mẹ.</p>
+      </div>
+      <form id="child-login-form" class="space-y-3 text-sm">
         <div>
-          <h1 class="text-lg sm:text-2xl font-bold text-sky-700">Chào em! OGK là người bạn đồng hành</h1>
-          <p class="mt-0.5 text-xs sm:text-sm text-slate-600">
-            Mọi thứ đều công khai và rõ ràng — em luôn xem được chính xác những gì ba mẹ xem (NT1 &amp; NT5).
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Tài khoản của em</label>
+          <input id="c-email" type="email" value="child@ogk.local" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-sky-500" required />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Mật khẩu</label>
+          <input id="c-password" type="password" value="ChildView2026!" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-sky-500" required />
+        </div>
+        <button type="submit" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-bold py-3 rounded-xl shadow-sm transition">
+          Vào góc của em
+        </button>
+      </form>
+      <p id="c-msg" class="text-xs text-center text-rose-600 font-medium"></p>
+    </section>
+
+    <!-- Live Child Dashboard -->
+    <div id="child-live-section" class="hidden space-y-5">
+
+      <!-- TOP HERO BENTO GRID: Remaining Time Gauge (7 cols) + My Computers (5 cols) -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+        <!-- Left: Remaining Time Gauge -->
+        <div class="lg:col-span-7 bg-white rounded-3xl border border-slate-200 shadow-sm p-5 sm:p-6 flex flex-col sm:flex-row items-center gap-6">
+          <!-- Circular Progress Ring -->
+          <div class="relative w-40 h-40 shrink-0 flex items-center justify-center">
+            <svg class="w-40 h-40 -rotate-90" viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="50" fill="none" stroke="#e2e8f0" stroke-width="11" />
+              <circle id="ring-progress" cx="60" cy="60" r="50" fill="none" stroke="#0284c7" stroke-width="11"
+                      stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="0"
+                      style="transition: stroke-dashoffset 0.6s ease, stroke 0.3s ease;" />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-2">
+              <span id="ring-big-num" class="text-3xl font-extrabold text-slate-900 leading-none">--</span>
+              <span id="ring-unit" class="text-xs font-semibold text-slate-500 mt-1">phút còn lại</span>
+            </div>
+          </div>
+
+          <!-- Details & Quick Action -->
+          <div class="flex-1 min-w-0 space-y-3 text-center sm:text-left w-full">
+            <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+              <span id="child-schedule-pill" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
+                Đang kiểm tra...
+              </span>
+              <span id="child-daytype-pill" class="px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600">
+                Hôm nay
+              </span>
+            </div>
+
+            <div>
+              <h2 id="child-greeting" class="text-xl font-extrabold text-slate-900">Hôm nay của em</h2>
+              <p id="child-used-summary" class="text-sm text-slate-600 mt-0.5">Đang đồng bộ thời gian từ máy tính...</p>
+            </div>
+
+            <div class="bg-slate-50 rounded-2xl px-3.5 py-2.5 border border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span class="text-slate-500">Khung giờ cho phép hôm nay:</span>
+              <strong id="child-schedule-window" class="text-slate-900 font-mono">--:-- – --:--</strong>
+            </div>
+
+            <div class="flex flex-wrap justify-center sm:justify-start gap-2 pt-1">
+              <button type="button" onclick="switchChildTab('requests', 'unlock_request')"
+                      class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-xl shadow-sm transition">
+                Xin thêm giờ (NT3)
+              </button>
+              <button type="button" onclick="switchChildTab('requests', 'false_positive_report')"
+                      class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-xl transition">
+                Báo trang chặn nhầm
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: My Computer(s) Card (Shows WHICH PC the child is using!) -->
+        <div class="lg:col-span-5 bg-white rounded-3xl border border-slate-200 shadow-sm p-5 sm:p-6 flex flex-col justify-between space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="font-bold text-slate-900 text-sm sm:text-base">Máy tính em đang dùng</h3>
+              <p class="text-xs text-slate-500">Chọn đúng máy bên dưới khi gửi xin thêm giờ</p>
+            </div>
+            <span id="device-online-count" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">0 máy</span>
+          </div>
+
+          <div id="child-devices-list" class="space-y-2.5 flex-1 overflow-y-auto max-h-48 pr-0.5">
+            <p class="text-xs text-slate-400">Đang kiểm tra máy tính đang ghép đôi...</p>
+          </div>
+
+          <p id="selected-device-hint" class="text-[11px] text-sky-700 bg-sky-50 border border-sky-100 rounded-xl px-3 py-2 font-medium">
+            Mẹo: Mở trang này từ biểu tượng OGK ở góc màn hình sẽ tự nhận đúng máy em đang ngồi.
           </p>
         </div>
-      </div>
-      <a href="/" class="self-start sm:self-center text-xs bg-slate-100 hover:bg-slate-200 px-3.5 py-2 rounded-xl font-medium whitespace-nowrap">
-        Trang Phụ huynh
-      </a>
-    </header>
+      </section>
 
-    <!-- 20-20-20 Eye Care Reminder Banner + Interactive Kid Timer -->
-    <section class="bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-2xl shadow-sm p-4 sm:p-5">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div class="flex items-start gap-3">
-          <div class="shrink-0 w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center" aria-hidden="true">
-            <svg viewBox="0 0 64 64" class="w-9 h-9">
-              <ellipse cx="32" cy="32" rx="24" ry="15" fill="#ffffff" />
-              <circle cx="32" cy="32" r="9" fill="#0d9488" />
-              <circle cx="32" cy="32" r="4.5" fill="#0f172a" />
-              <circle cx="34.5" cy="29.5" r="2" fill="#ffffff" />
-              <path d="M10 20 Q32 8 54 20" fill="none" stroke="#a7f3d0" stroke-width="3" stroke-linecap="round" />
-            </svg>
-          </div>
-          <div>
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="bg-white/20 text-[11px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wide">Quy tắc bảo vệ mắt 20-20-20</span>
+      <!-- Clean 4-Tab Pill Navigation -->
+      <div class="flex flex-wrap gap-2">
+        <button type="button" data-ctab="overview" onclick="switchChildTab('overview')" class="tab-btn active px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold">
+          1. Hôm nay của em
+        </button>
+        <button type="button" data-ctab="requests" onclick="switchChildTab('requests')" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5">
+          <span>2. Xin thêm giờ &amp; Tin nhắn (NT3)</span>
+          <span id="req-count-pill" class="hidden bg-indigo-100 text-indigo-800 text-[10px] font-bold px-1.5 py-0.5 rounded-full">0</span>
+        </button>
+        <button type="button" data-ctab="rules" onclick="switchChildTab('rules')" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold">
+          3. Quy định &amp; Nhật ký (NT4/NT5)
+        </button>
+        <button type="button" data-ctab="privacy" onclick="switchChildTab('privacy')" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold">
+          4. Quyền riêng tư &amp; Tổng đài 111
+        </button>
+      </div>
+
+      <!-- TAB 1: Overview (Top Apps, Top Websites, 20-20-20 Eye Care) -->
+      <section id="ctab-overview" class="space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-slate-900 text-sm sm:text-base">Ứng dụng em dùng nhiều (7 ngày)</h3>
+              <span id="ov-total-min" class="text-xs font-semibold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-full">0 phút</span>
             </div>
-            <h2 class="font-bold text-base sm:text-lg mt-1">Nhớ cho đôi mắt nghỉ ngơi nhé em!</h2>
-            <p class="text-xs sm:text-sm text-emerald-50 mt-0.5 leading-relaxed">
-              Cứ mỗi <strong>20 phút</strong> nhìn màn hình, em hãy nhìn ra xa khoảng <strong>6 mét</strong> (cây xanh ngoài cửa sổ) trong <strong>20 giây</strong> để mắt không bị mỏi nhé.
+            <div id="child-top-apps" class="space-y-2.5 text-xs"></div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-slate-900 text-sm sm:text-base">Trang web em hay vào (7 ngày)</h3>
+              <span id="ov-blocked-cnt" class="text-xs font-semibold text-rose-700 bg-rose-50 px-2.5 py-0.5 rounded-full">0 lượt khóa</span>
+            </div>
+            <div id="child-top-domains" class="space-y-2.5 text-xs"></div>
+          </div>
+        </div>
+
+        <!-- Compact Sleek 20-20-20 Eye Care Card -->
+        <div class="bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-2xl shadow-sm p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="space-y-1">
+            <span class="inline-block bg-white/20 text-[11px] font-bold px-2.5 py-0.5 rounded-full">BẢO VỆ MẮT · QUY TẮC 20-20-20</span>
+            <h3 class="font-bold text-base sm:text-lg">Cứ 20 phút học máy tính, nhìn xa 6 mét trong 20 giây nhé!</h3>
+            <p id="eye-timer-label" class="text-xs text-emerald-100">Bấm nút bên cạnh để bật đồng hồ nhắc nghỉ mắt.</p>
+          </div>
+          <div class="bg-white/15 backdrop-blur rounded-2xl p-3.5 sm:min-w-[230px] flex items-center justify-between gap-3 shrink-0">
+            <span id="eye-timer-display" class="text-2xl font-mono font-extrabold tracking-wider">20:00</span>
+            <div class="flex gap-1.5">
+              <button type="button" onclick="startEyeStudyTimer()" class="bg-white text-emerald-800 hover:bg-emerald-50 text-xs font-bold px-3 py-2 rounded-xl">
+                Học 20p
+              </button>
+              <button type="button" onclick="startEyeRestTimer()" class="bg-amber-300 text-slate-900 hover:bg-amber-200 text-xs font-bold px-3 py-2 rounded-xl">
+                Nghỉ 20s
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: Requests (NT3) -->
+      <section id="ctab-requests" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4 self-start">
+          <div>
+            <h3 class="font-bold text-slate-900 text-base">Gửi lời nhắn cho ba mẹ (NT3)</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Mọi yêu cầu đều được gửi thẳng lên màn hình của ba mẹ.</p>
+          </div>
+
+          <!-- Selected PC indicator -->
+          <div class="bg-sky-50 border border-sky-200 rounded-xl p-3 space-y-1.5">
+            <label for="req-device-select" class="block text-[11px] font-bold text-sky-900 uppercase tracking-wide">
+              Máy tính em đang xin cho:
+            </label>
+            <select id="req-device-select" onchange="onRequestDeviceDropdownChange()"
+                    class="w-full bg-white border border-sky-300 rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-800">
+              <option value="">Tất cả máy của em</option>
+            </select>
+          </div>
+
+          <form id="child-req-form" class="space-y-3 text-sm">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Em muốn xin điều gì?</label>
+              <select id="req-type" onchange="onReqTypeChange()" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 bg-white text-xs sm:text-sm font-medium">
+                <option value="unlock_request">Xin thêm giờ sử dụng máy</option>
+                <option value="false_positive_report">Báo trang học bị chặn nhầm</option>
+              </select>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label id="req-subject-label" class="block text-xs font-semibold text-slate-600 mb-1">Đối tượng</label>
+                <input id="req-subject" type="text" value="daily_quota" placeholder="VD: daily_quota hoặc olm.vn"
+                       class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono" required />
+              </div>
+              <div id="req-mins-wrap">
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Xin thêm bao lâu?</label>
+                <select id="req-minutes" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white font-semibold">
+                  <option value="15">+15 phút</option>
+                  <option value="30">+30 phút</option>
+                  <option value="45">+45 phút</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Lời nhắn gửi ba mẹ</label>
+              <textarea id="req-message" rows="2" placeholder="VD: Con xin thêm 15 phút để làm nốt bài toán trên olm.vn ạ!"
+                        class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm" required></textarea>
+              <div class="flex flex-wrap gap-1.5 mt-1.5">
+                <button type="button" onclick="fillQuickMsg('Ba mẹ ơi cho con xin thêm 15 phút làm nốt bài tập ạ!')"
+                        class="text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-lg">
+                  + Làm nốt bài tập
+                </button>
+                <button type="button" onclick="fillQuickMsg('Trang này là trang học tập bị chặn nhầm, ba mẹ mở giúp con ạ!')"
+                        class="text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-lg">
+                  + Trang học bị chặn nhầm
+                </button>
+              </div>
+            </div>
+
+            <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 rounded-xl text-xs sm:text-sm shadow-sm transition">
+              Gửi ngay cho ba mẹ
+            </button>
+            <p id="req-feedback" class="text-xs font-semibold"></p>
+          </form>
+        </div>
+
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-slate-900 text-base">Lịch sử lời nhắn &amp; Phản hồi của ba mẹ</h3>
+            <span class="text-[11px] text-slate-400">Tự cập nhật mỗi 10s</span>
+          </div>
+          <div id="child-requests-history" class="space-y-3 text-xs"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: Rules & Audit Logs (NT4 / NT5) -->
+      <section id="ctab-rules" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="font-bold text-slate-900 text-base">Quy định hiện tại ba mẹ đặt (NT4)</h3>
+              <p id="child-quota-summary" class="text-xs text-slate-500 mt-0.5">Đang tải...</p>
+            </div>
+            <span id="child-pol-badge" class="text-xs bg-amber-100 text-amber-900 px-2.5 py-1 rounded-full font-bold">v-</span>
+          </div>
+          <div id="child-active-rules" class="space-y-2.5 text-xs"></div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+          <div>
+            <h3 class="font-bold text-slate-900 text-base">Nhật ký ba mẹ thay đổi quy định (NT5)</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Mọi lần đổi giờ học hay danh sách chặn đều hiển thị minh bạch ở đây.</p>
+          </div>
+          <div id="child-audit-list" class="space-y-2 text-xs max-h-[420px] overflow-y-auto pr-1"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: Privacy & Safety 111 (NT1, NT2, NT6) -->
+      <section id="ctab-privacy" class="hidden space-y-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
+          <h3 class="font-bold text-slate-900 text-base sm:text-lg">Ứng dụng OGK ghi nhận gì về em? (NT1 &amp; NT2)</h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm">
+            <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-2">
+              <p class="font-bold text-emerald-900">Có ghi nhận (giống đồng hồ bấm giờ):</p>
+              <ul class="space-y-1.5 text-emerald-900/90 list-disc pl-5">
+                <li>Tên ứng dụng em mở (ví dụ: <code>chrome.exe</code>)</li>
+                <li>Tên trang web chính (ví dụ: <code>olm.vn</code>)</li>
+                <li>Tổng số phút em dùng mỗi ngày</li>
+              </ul>
+            </div>
+            <div class="bg-rose-50 border border-rose-200 rounded-2xl p-4 space-y-2">
+              <p class="font-bold text-rose-900">Tuyệt đối KHÔNG ghi nhận:</p>
+              <ul class="space-y-1.5 text-rose-900/90 list-disc pl-5">
+                <li>Không chụp ảnh màn hình máy tính</li>
+                <li>Không đọc tin nhắn, email hay bài làm của em</li>
+                <li>Không ghi lại các phím em gõ</li>
+                <li>Không lưu đường link chi tiết bên trong trang web</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-5 flex items-start gap-4">
+          <div class="w-12 h-12 rounded-2xl bg-amber-400 text-amber-950 font-extrabold text-lg flex items-center justify-center shrink-0">
+            111
+          </div>
+          <div class="space-y-1 text-xs sm:text-sm">
+            <h3 class="font-extrabold text-amber-950">An toàn ưu tiên tuyệt đối — Luôn mở 24/7 (NT6)</h3>
+            <p class="text-amber-900 leading-relaxed">
+              <strong>Tổng đài quốc gia bảo vệ trẻ em 111</strong> (miễn phí 24/7), các số cứu hộ khẩn cấp
+              <strong>113, 114, 115</strong> và cổng học tập (<code>olm.vn</code>, <code>vio.edu.vn</code>,
+              <code>moet.gov.vn</code>, <code>vnedu.vn</code>) <strong>không bao giờ bị chặn</strong> kể cả khi máy hết giờ.
             </p>
           </div>
         </div>
-        <div class="bg-white/15 backdrop-blur rounded-xl p-3 sm:min-w-[215px] text-center space-y-2 shrink-0">
-          <p id="eye-timer-label" class="text-[11px] font-medium text-emerald-50">Đồng hồ nhắc nghỉ mắt</p>
-          <p id="eye-timer-display" class="text-2xl font-mono font-extrabold tracking-wider">20:00</p>
-          <div class="w-full h-1.5 bg-white/25 rounded-full overflow-hidden">
-            <div id="eye-timer-bar" class="h-full bg-amber-300 transition-all duration-500" style="width: 100%"></div>
-          </div>
-          <div class="grid grid-cols-2 gap-1.5 text-xs">
-            <button type="button" onclick="startEyeStudyTimer()" class="bg-white text-emerald-700 hover:bg-emerald-50 font-semibold py-1.5 px-2 rounded-lg">
-              Học 20p
-            </button>
-            <button type="button" onclick="startEyeRestTimer()" class="bg-amber-300 text-slate-900 hover:bg-amber-200 font-semibold py-1.5 px-2 rounded-lg">
-              Nghỉ 20s
-            </button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- NT1 & NT2 Elementary-school transparency card -->
-    <section class="bg-white rounded-2xl shadow-sm p-4 sm:p-6 space-y-3 border border-slate-100">
-      <div class="flex items-center gap-2.5">
-        <span class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0" aria-hidden="true">
-          <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-        </span>
-        <h2 class="text-base sm:text-lg font-bold text-emerald-700">Ứng dụng này ghi nhận gì về em?</h2>
-      </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 text-xs sm:text-sm">
-        <div class="bg-emerald-50 p-4 rounded-xl border border-emerald-100">
-          <h3 class="font-semibold text-emerald-800 mb-1.5">Có ghi nhận (như đồng hồ bấm giờ):</h3>
-          <ul class="list-disc pl-5 space-y-1 text-slate-700">
-            <li>Tên ứng dụng em mở (ví dụ: <code>chrome.exe</code>)</li>
-            <li>Tên trang web chính (ví dụ: <code>olm.vn</code>)</li>
-            <li>Em dùng trong bao nhiêu phút mỗi ngày</li>
-          </ul>
-        </div>
-        <div class="bg-rose-50 p-4 rounded-xl border border-rose-100">
-          <h3 class="font-semibold text-rose-800 mb-1.5">Tuyệt đối KHÔNG ghi nhận:</h3>
-          <ul class="list-disc pl-5 space-y-1 text-slate-700">
-            <li>Không đọc tin nhắn, email hay bài tập của em</li>
-            <li>Không chụp ảnh màn hình máy tính</li>
-            <li>Không ghi lại những phím em gõ</li>
-            <li>Không lưu đường link chi tiết bên trong trang web</li>
-          </ul>
-        </div>
-      </div>
-    </section>
-
-    <!-- Child-view login -->
-    <section id="child-login-box" class="bg-white rounded-2xl shadow-sm p-4 sm:p-6 border border-slate-100">
-      <h2 class="text-base font-bold text-sky-800 mb-2">Đăng nhập để xem "Hôm nay em đã dùng gì"</h2>
-      <p class="text-xs text-slate-500 mb-3">Tài khoản minh bạch của Bé Minh đã điền sẵn để em kiểm tra ngay.</p>
-      <form id="child-login-form" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 text-sm">
-        <input id="c-email" type="email" value="child@ogk.local" class="sm:col-span-5 border rounded-xl px-3 py-2.5" required />
-        <input id="c-password" type="password" value="ChildView2026!" class="sm:col-span-4 border rounded-xl px-3 py-2.5" required />
-        <button type="submit" class="sm:col-span-3 bg-sky-600 hover:bg-sky-700 text-white font-semibold px-4 py-2.5 rounded-xl">
-          Xem báo cáo
-        </button>
-      </form>
-      <p id="c-msg" class="text-xs text-rose-600 mt-2"></p>
-    </section>
-
-    <!-- Live Child Portal -->
-    <section id="child-live-section" class="hidden space-y-4 sm:space-y-5">
-      <!-- Live Remaining Time Card -->
-      <div class="bg-gradient-to-br from-indigo-600 via-sky-600 to-cyan-600 text-white rounded-2xl shadow-md p-5 sm:p-6 space-y-3.5">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p class="text-xs font-semibold uppercase tracking-wide text-sky-100">Đồng hồ thời gian hôm nay</p>
-            <h2 id="child-remain-big" class="text-3xl sm:text-4xl font-extrabold mt-1">Đang tính...</h2>
-            <p id="child-remain-sub" class="text-xs sm:text-sm text-sky-100 mt-1">Đang đồng bộ từ máy tính của em...</p>
-          </div>
-          <span id="child-schedule-pill" class="px-3 py-1 rounded-full text-xs font-bold bg-white/20 backdrop-blur">
-            Đang kiểm tra lịch...
-          </span>
-        </div>
-        <div class="w-full h-3 bg-white/25 rounded-full overflow-hidden">
-          <div id="child-quota-progress" class="h-full bg-amber-300 rounded-full transition-all duration-500" style="width: 0%"></div>
-        </div>
-        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-sky-100">
-          <span id="child-used-text">Đã dùng: 0 phút</span>
-          <span id="child-schedule-window">Khung giờ cho phép hôm nay: --:-- – --:--</span>
-        </div>
-      </div>
-
-      <div class="bg-white rounded-2xl shadow-sm p-4 sm:p-6 space-y-4 border border-slate-100">
-        <div class="flex flex-wrap justify-between items-center gap-2">
-          <h2 id="child-greeting" class="text-base sm:text-lg font-bold text-sky-700"></h2>
-          <div class="flex gap-2">
-            <button onclick="refreshChildPortal()" class="text-xs bg-sky-50 hover:bg-sky-100 text-sky-700 px-3 py-1.5 rounded-lg font-medium">Làm mới</button>
-            <button onclick="childLogout()" class="text-xs bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg">Đăng xuất</button>
-          </div>
-        </div>
-        <p id="child-stats" class="text-xs sm:text-sm text-slate-700 bg-sky-50/70 rounded-xl p-3 border border-sky-100"></p>
-        <div id="child-top-items" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm"></div>
-      </div>
-
-      <!-- NT4 Transparent Active Rules Card -->
-      <div class="bg-white rounded-2xl shadow-sm p-4 sm:p-6 space-y-3 border border-slate-100">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 class="text-base font-bold text-amber-700">Quy định hiện tại ba mẹ đang đặt cho em (NT4)</h2>
-            <p id="child-quota-summary" class="text-xs text-slate-500 mt-0.5">Đang tải quy định...</p>
-          </div>
-          <span id="child-pol-badge" class="text-xs bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-0.5 rounded-full font-semibold">v-</span>
-        </div>
-        <div id="child-active-rules" class="space-y-2 text-xs"></div>
-      </div>
-
-      <!-- NT3 Child voice form + Parent Responses -->
-      <div class="bg-white rounded-2xl shadow-sm p-4 sm:p-6 space-y-4 border border-slate-100">
-        <div>
-          <h2 class="text-base font-bold text-indigo-700">Gửi lời nhắn cho ba mẹ (NT3)</h2>
-          <p class="text-xs text-slate-500 mt-0.5">Em có thể xin thêm giờ làm bài hoặc báo nếu thấy trang học bị chặn nhầm.</p>
-        </div>
-        <form id="child-req-form" class="space-y-2.5 text-sm">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <select id="req-type" class="border rounded-xl px-3 py-2.5 bg-white">
-              <option value="unlock_request">Xin thêm 15 phút</option>
-              <option value="false_positive_report">Báo trang học bị chặn nhầm</option>
-            </select>
-            <input id="req-subject" type="text" value="daily_quota" placeholder="VD: daily_quota hoặc olm.vn" class="border rounded-xl px-3 py-2.5" required />
-          </div>
-          <input id="req-message" type="text" placeholder="Em viết lời nhắn gửi ba mẹ (VD: Con làm nốt bài toán trên olm.vn ạ)..." class="w-full border rounded-xl px-3 py-2.5" required />
-          <button type="submit" class="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold">
-            Gửi cho ba mẹ
-          </button>
-          <p id="req-feedback" class="text-xs font-medium text-emerald-700"></p>
-        </form>
-
-        <div class="pt-2 border-t space-y-2">
-          <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wide">Lời nhắn em đã gửi &amp; Phản hồi của ba mẹ</h3>
-          <div id="child-requests-history" class="space-y-2 text-xs"></div>
-        </div>
-      </div>
-
-      <!-- NT5 Audit log visible to child -->
-      <div class="bg-white rounded-2xl shadow-sm p-4 sm:p-6 space-y-2.5 border border-slate-100">
-        <h2 class="text-base font-bold text-slate-800">Nhật ký ba mẹ thay đổi quy định (NT5)</h2>
-        <p class="text-xs text-slate-500">Mọi thay đổi giờ học hay danh sách chặn đều ghi rõ ở đây.</p>
-        <div id="child-audit-list" class="space-y-2 text-xs"></div>
-      </div>
-    </section>
-
-    <!-- NT6 Emergency Safety Banner -->
-    <section class="bg-amber-50 border border-amber-300 rounded-2xl p-4 sm:p-5 text-xs sm:text-sm flex items-start gap-3">
-      <div class="shrink-0 w-10 h-10 rounded-xl bg-amber-200/70 text-amber-900 flex items-center justify-center font-extrabold text-sm" aria-hidden="true">
-        111
-      </div>
-      <div>
-        <h2 class="font-bold text-amber-900">Luôn mở và không bao giờ bị chặn (An toàn ưu tiên NT6):</h2>
-        <p class="mt-1 text-amber-900/90 leading-relaxed">
-          Tổng đài quốc gia bảo vệ trẻ em <strong>111</strong> (miễn phí 24/7), các trang học tập
-          (<code>olm.vn</code>, <code>vio.edu.vn</code>, <code>moet.gov.vn</code>, <code>vnedu.vn</code>) và các số cứu hộ khẩn cấp
-          <strong>113, 114, 115</strong> luôn được truy cập mọi lúc.
-        </p>
-      </div>
-    </section>
+      </section>
+    </div>
   </main>
 
   <script>
     let childCsrf = "";
     let childId = null;
     let currentMe = null;
+    let activeTab = "overview";
+    let childDevices = [];
+    let selectedDeviceId = new URLSearchParams(window.location.search).get("device") || "";
     let childAutoRefreshTimer = null;
 
     // 20-20-20 Eye Care Timer
     let eyeInterval = null;
-    let eyeTotalSec = 20 * 60;
     let eyeRemainSec = 20 * 60;
-    let eyeMode = "study"; // "study" | "rest"
 
     function escapeHtml(str) {
       return String(str ?? "")
@@ -241,18 +381,140 @@
         .replace(/'/g, "&#39;");
     }
 
+    function formatTimeAgo(iso) {
+      if (!iso) return "Chưa đồng bộ";
+      const sec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+      if (sec < 60) return `${sec} giây trước`;
+      if (sec < 3600) return `${Math.floor(sec / 60)} phút trước`;
+      return new Date(iso).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+    }
+
+    function switchChildTab(tabName, presetReqType = null) {
+      activeTab = tabName;
+      ["overview", "requests", "rules", "privacy"].forEach((t) => {
+        const panel = document.getElementById(`ctab-${t}`);
+        if (panel) panel.classList.toggle("hidden", t !== tabName);
+      });
+      document.querySelectorAll("[data-ctab]").forEach((btn) => {
+        btn.classList.toggle("active", btn.getAttribute("data-ctab") === tabName);
+      });
+      if (presetReqType) {
+        const sel = document.getElementById("req-type");
+        if (sel) {
+          sel.value = presetReqType;
+          onReqTypeChange();
+        }
+        document.getElementById("req-message")?.focus();
+      }
+    }
+
+    function onReqTypeChange() {
+      const type = document.getElementById("req-type").value;
+      const subj = document.getElementById("req-subject");
+      const lbl = document.getElementById("req-subject-label");
+      const minsWrap = document.getElementById("req-mins-wrap");
+      if (type === "unlock_request") {
+        lbl.textContent = "Mục xin mở";
+        if (!subj.value || subj.value.includes(".")) subj.value = "daily_quota";
+        minsWrap.classList.remove("hidden");
+      } else {
+        lbl.textContent = "Tên trang web / ứng dụng";
+        if (subj.value === "daily_quota") subj.value = "";
+        subj.placeholder = "VD: facebook.com hoặc olm.vn";
+        minsWrap.classList.add("hidden");
+      }
+    }
+
+    function fillQuickMsg(text) {
+      document.getElementById("req-message").value = text;
+    }
+
+    function selectDevice(devId) {
+      selectedDeviceId = devId;
+      const sel = document.getElementById("req-device-select");
+      if (sel) sel.value = devId;
+      renderDevicesCard();
+    }
+
+    function onRequestDeviceDropdownChange() {
+      selectedDeviceId = document.getElementById("req-device-select").value;
+      renderDevicesCard();
+    }
+
+    function renderDevicesCard() {
+      const activeDevs = childDevices.filter((d) => !d.revoked_at);
+      const onlineCount = activeDevs.filter((d) => d.ws_connected).length;
+      const urlDev = new URLSearchParams(window.location.search).get("device") || "";
+
+      // Auto-select: URL ?device=... -> first online device -> first active device
+      if (!selectedDeviceId || !activeDevs.some((d) => d.id === selectedDeviceId)) {
+        const online = activeDevs.find((d) => d.ws_connected);
+        selectedDeviceId = online ? online.id : (activeDevs[0]?.id || "");
+      }
+
+      const cntBadge = document.getElementById("device-online-count");
+      cntBadge.textContent = onlineCount > 0 ? `${onlineCount} máy đang mở` : `${activeDevs.length} máy`;
+      cntBadge.className = `text-[11px] font-bold px-2.5 py-1 rounded-full ${
+        onlineCount > 0 ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"
+      }`;
+
+      const listEl = document.getElementById("child-devices-list");
+      const selEl = document.getElementById("req-device-select");
+
+      if (!activeDevs.length) {
+        listEl.innerHTML = `<div class="bg-slate-50 border border-dashed border-slate-300 rounded-2xl p-4 text-center text-xs text-slate-500">
+          Chưa có máy tính nào được ba mẹ ghép đôi cho em.
+        </div>`;
+        selEl.innerHTML = `<option value="">Chưa có máy nào ghép đôi</option>`;
+        return;
+      }
+
+      selEl.innerHTML = activeDevs
+        .map((d) => {
+          const tag = d.id === urlDev ? " (Máy em đang ngồi)" : d.ws_connected ? " (Đang trực tuyến)" : "";
+          return `<option value="${escapeHtml(d.id)}" ${d.id === selectedDeviceId ? "selected" : ""}>${escapeHtml(d.device_name)}${tag}</option>`;
+        })
+        .join("");
+
+      listEl.innerHTML = activeDevs
+        .map((d) => {
+          const isSel = d.id === selectedDeviceId;
+          const isHere = d.id === urlDev;
+          const usedMin = Math.floor((d.last_quota_used_sec || 0) / 60);
+          return `<button type="button" onclick="selectDevice('${escapeHtml(d.id)}')"
+                  class="dev-card ${isSel ? "selected" : ""} w-full text-left border border-slate-200 rounded-2xl p-3 flex items-center justify-between gap-2.5">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full ${d.ws_connected ? "bg-emerald-500" : "bg-slate-300"}"></span>
+                <span class="font-bold text-xs sm:text-sm text-slate-900 truncate">${escapeHtml(d.device_name)}</span>
+                ${isHere ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-600 text-white">Máy đang ngồi</span>` : ""}
+              </div>
+              <p class="text-[11px] text-slate-500 mt-0.5">
+                Đã dùng hôm nay: <strong>${usedMin} phút</strong> · Cập nhật ${formatTimeAgo(d.last_heartbeat_at)}
+              </p>
+            </div>
+            <span class="text-[11px] font-semibold shrink-0 px-2 py-1 rounded-lg ${
+              isSel ? "bg-sky-600 text-white" : "bg-slate-100 text-slate-600"
+            }">${isSel ? "Đang chọn" : "Chọn"}</span>
+          </button>`;
+        })
+        .join("");
+
+      const chosen = activeDevs.find((d) => d.id === selectedDeviceId);
+      if (chosen) {
+        document.getElementById("selected-device-hint").textContent =
+          `Khi em bấm "Xin thêm giờ", yêu cầu sẽ gắn rõ tên máy ${chosen.device_name} gửi tới ba mẹ.`;
+      }
+    }
+
     function updateEyeTimerUI() {
       const m = String(Math.floor(eyeRemainSec / 60)).padStart(2, "0");
       const s = String(eyeRemainSec % 60).padStart(2, "0");
       document.getElementById("eye-timer-display").textContent = `${m}:${s}`;
-      const pct = eyeTotalSec > 0 ? Math.max(0, Math.min(100, (eyeRemainSec / eyeTotalSec) * 100)) : 0;
-      document.getElementById("eye-timer-bar").style.width = `${pct}%`;
     }
 
-    function runEyeCountdown(seconds, mode, labelText, doneText) {
+    function runEyeCountdown(seconds, labelText, doneText) {
       clearInterval(eyeInterval);
-      eyeMode = mode;
-      eyeTotalSec = seconds;
       eyeRemainSec = seconds;
       document.getElementById("eye-timer-label").textContent = labelText;
       updateEyeTimerUI();
@@ -270,21 +532,11 @@
     }
 
     function startEyeStudyTimer() {
-      runEyeCountdown(
-        20 * 60,
-        "study",
-        "Đang đếm 20 phút học bài...",
-        "Hết 20 phút rồi! Em bấm Nghỉ 20s nhé!"
-      );
+      runEyeCountdown(20 * 60, "Đang đếm 20 phút học bài — hết giờ nhớ nhìn xa nhé!", "Hết 20 phút rồi! Bấm Nghỉ 20s để thư giãn mắt nhé!");
     }
 
     function startEyeRestTimer() {
-      runEyeCountdown(
-        20,
-        "rest",
-        "Nhìn ra xa 6m trong 20 giây...",
-        "Tuyệt vời! Mắt em đã khỏe hơn rồi!"
-      );
+      runEyeCountdown(20, "Đang nhìn ra xa 6 mét trong 20 giây...", "Tuyệt vời! Mắt em đã khỏe hơn rồi!");
     }
 
     async function refreshChildPortal() {
@@ -296,130 +548,196 @@
       childCsrf = me.csrf_token;
       childId = me.user.linked_child_id || me.children?.[0]?.id;
       if (!childId) return;
+
       document.getElementById("child-login-box").classList.add("hidden");
       document.getElementById("child-live-section").classList.remove("hidden");
-      document.getElementById("child-greeting").textContent = `Hôm nay ${me.user.full_name} đã dùng gì?`;
+      document.getElementById("nav-refresh-btn").classList.remove("hidden");
+      document.getElementById("nav-logout-btn").classList.remove("hidden");
 
       const [sum, audits, reqs, polEnv, devices] = await Promise.all([
         fetch(`/api/v1/reports/${childId}/summary?days=7`).then((r) => r.json()),
-        fetch(`/api/v1/reports/${childId}/audit-logs?limit=15`).then((r) => r.json()),
+        fetch(`/api/v1/reports/${childId}/audit-logs?limit=20`).then((r) => r.json()),
         fetch(`/api/v1/requests/${childId}`).then((r) => (r.ok ? r.json() : [])).catch(() => []),
         fetch(`/api/v1/policy/${childId}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
         fetch(`/api/v1/enroll/devices/${childId}`).then((r) => (r.ok ? r.json() : [])).catch(() => []),
       ]);
 
+      childDevices = Array.isArray(devices) ? devices : [];
+      renderDevicesCard();
+
+      const childName = sum.child_name || me.user.full_name;
+      const navPill = document.getElementById("nav-child-pill");
+      navPill.textContent = childName;
+      navPill.classList.remove("hidden");
+      document.getElementById("child-greeting").textContent = `Chào ${childName}!`;
+
       if (polEnv?.policy) {
         const p = polEnv.policy;
         const now = new Date();
-        const jsDay = now.getDay(); // 0=Sun..6=Sat
+        const jsDay = now.getDay();
         const isWeekend = jsDay === 0 || jsDay === 6;
         const limitMin = isWeekend ? p.weekend_quota_minutes : p.weekday_quota_minutes;
-        const activeDevs = (Array.isArray(devices) ? devices : []).filter((d) => !d.revoked_at);
-        const usedSec = activeDevs.reduce((acc, d) => Math.max(acc, d.last_quota_used_sec || 0), 0);
+
+        const activeDevs = childDevices.filter((d) => !d.revoked_at);
+        const targetDev = activeDevs.find((d) => d.id === selectedDeviceId) || activeDevs[0];
+        const usedSec = targetDev ? (targetDev.last_quota_used_sec || 0) : 0;
         const usedMin = Math.floor(usedSec / 60);
         const remainMin = Math.max(0, limitMin - usedMin);
-        const pct = limitMin > 0 ? Math.min(100, Math.round((usedMin / limitMin) * 100)) : 0;
+        const pctUsed = limitMin > 0 ? Math.min(100, Math.round((usedMin / limitMin) * 100)) : 0;
+        const pctRemain = Math.max(0, 100 - pctUsed);
 
-        // Check schedule matrix (Mon=0..Sun=6, 48 slots x 30m)
+        // SVG Donut Ring (circumference = 2 * pi * 50 = 314.16)
+        const ring = document.getElementById("ring-progress");
+        const offset = 314.16 * (1 - pctRemain / 100);
+        ring.style.strokeDashoffset = offset.toFixed(1);
+        ring.style.stroke = remainMin <= 10 ? "#e11d48" : remainMin <= 25 ? "#f59e0b" : "#0284c7";
+        document.getElementById("ring-big-num").textContent = String(remainMin);
+        document.getElementById("ring-unit").textContent = remainMin > 0 ? "phút còn lại" : "hết giờ hôm nay";
+
+        document.getElementById("child-daytype-pill").textContent = isWeekend ? "Cuối tuần" : "Ngày thường";
+        document.getElementById("child-used-summary").textContent = targetDev
+          ? `Trên máy ${targetDev.device_name}: đã dùng ${usedMin} / ${limitMin} phút (${pctUsed}%).`
+          : `Hạn mức hôm nay của em là ${limitMin} phút.`;
+
         const dow = (jsDay + 6) % 7;
         const slot = now.getHours() * 2 + (now.getMinutes() >= 30 ? 1 : 0);
         const row = (p.schedule_matrix && p.schedule_matrix[dow]) || [];
         const allowedNow = Boolean(row[slot]);
         const allowedIdxs = row.map((v, i) => (v ? i : -1)).filter((i) => i >= 0);
         const fmtSlot = (idx) => `${String(Math.floor(idx / 2)).padStart(2, "0")}:${idx % 2 === 1 ? "30" : "00"}`;
-        const winText = allowedIdxs.length
+        document.getElementById("child-schedule-window").textContent = allowedIdxs.length
           ? `${fmtSlot(allowedIdxs[0])} – ${fmtSlot(allowedIdxs[allowedIdxs.length - 1] + 1)}`
-          : "Không mở hôm nay";
-
-        document.getElementById("child-remain-big").textContent =
-          remainMin > 0 ? `Còn ${remainMin} phút` : "Đã hết giờ hôm nay";
-        document.getElementById("child-remain-sub").textContent = activeDevs.length
-          ? `Hạn mức ${isWeekend ? "cuối tuần" : "ngày thường"}: ${limitMin} phút · Đang đồng bộ trực tiếp từ ${activeDevs.map((d) => d.device_name).join(", ")}`
-          : `Hạn mức ${isWeekend ? "cuối tuần" : "ngày thường"}: ${limitMin} phút · Chưa có máy tính nào đang ghép đôi`;
-        document.getElementById("child-used-text").textContent = `Đã dùng hôm nay: ${usedMin} / ${limitMin} phút (${pct}%)`;
-        document.getElementById("child-schedule-window").textContent = `Khung giờ cho phép hôm nay: ${winText}`;
-
-        const prog = document.getElementById("child-quota-progress");
-        prog.style.width = `${pct}%`;
-        prog.className = `h-full rounded-full transition-all duration-500 ${
-          pct >= 90 ? "bg-rose-400" : pct >= 70 ? "bg-amber-300" : "bg-emerald-300"
-        }`;
+          : "Nghỉ hôm nay";
 
         const pill = document.getElementById("child-schedule-pill");
-        pill.textContent = allowedNow ? "Đang trong giờ cho phép" : "Ngoài khung giờ cho phép";
-        pill.className = `px-3 py-1 rounded-full text-xs font-bold ${
-          allowedNow ? "bg-emerald-400/30 text-white border border-emerald-200/40" : "bg-rose-500/80 text-white"
-        }`;
+        if (!allowedNow) {
+          pill.textContent = "Ngoài khung giờ cho phép";
+          pill.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800";
+        } else if (remainMin <= 0) {
+          pill.textContent = "Hết thời lượng hôm nay";
+          pill.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800";
+        } else {
+          pill.textContent = "Đang trong giờ cho phép";
+          pill.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800";
+        }
 
-        document.getElementById("child-pol-badge").textContent = `Quy định v${p.version}`;
+        // Rules Tab
+        document.getElementById("child-pol-badge").textContent = `Phiên bản v${p.version}`;
         document.getElementById("child-quota-summary").textContent =
-          `Ngày thường được dùng ${p.weekday_quota_minutes} phút · Cuối tuần ${p.weekend_quota_minutes} phút · Có ${p.grace_period_seconds} giây lưu bài trước khi khóa.`;
+          `Ngày thường ${p.weekday_quota_minutes}p · Cuối tuần ${p.weekend_quota_minutes}p · Ân hạn lưu bài ${p.grace_period_seconds}s`;
         const rules = [
-          ...(p.blocked_domains || []).map((r) => ({ kind: "Trang web tạm khóa", target: r.target, reason: r.reason, by: r.created_by })),
+          ...(p.blocked_domains || []).map((r) => ({ kind: "Web tạm khóa", target: r.target, reason: r.reason, by: r.created_by })),
           ...(p.blocked_apps || []).map((r) => ({ kind: "Ứng dụng tạm khóa", target: r.target, reason: r.reason, by: r.created_by })),
         ];
         document.getElementById("child-active-rules").innerHTML = rules.length
           ? rules
               .map(
-                (r) => `<div class="bg-amber-50/60 border border-amber-100 rounded-xl p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                  <div>
-                    <span class="font-semibold text-amber-900">${r.kind}:</span>
-                    <code class="font-bold text-slate-800 ml-1">${escapeHtml(r.target)}</code>
-                    <p class="text-slate-600 mt-0.5">Lý do: ${escapeHtml(r.reason)}</p>
+                (r) => `<div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-bold text-slate-900 font-mono">${escapeHtml(r.target)}</span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">${r.kind}</span>
                   </div>
-                  <span class="text-[11px] text-slate-400 shrink-0">Đặt bởi: ${escapeHtml(r.by)}</span>
+                  <p class="text-slate-600">Lý do: ${escapeHtml(r.reason)}</p>
+                  <p class="text-[11px] text-slate-400">Đặt bởi: ${escapeHtml(r.by)}</p>
                 </div>`
               )
               .join("")
           : `<p class="text-slate-400">Hiện chưa có trang web hay ứng dụng nào bị khóa riêng.</p>`;
       }
 
+      // Overview bars
+      document.getElementById("ov-total-min").textContent = `${Math.round((sum.total_duration_sec || 0) / 60)} phút`;
+      document.getElementById("ov-blocked-cnt").textContent = `${sum.total_blocked_events || 0} lượt khóa`;
+
+      const topApps = sum.top_apps || [];
+      const maxApp = Math.max(1, ...topApps.map((a) => a.total_duration_sec || 1));
+      document.getElementById("child-top-apps").innerHTML = topApps.length
+        ? topApps.slice(0, 6).map((a) => {
+            const w = Math.max(8, Math.round(((a.total_duration_sec || 0) / maxApp) * 100));
+            return `<div class="space-y-1">
+              <div class="flex justify-between">
+                <span class="font-mono font-semibold text-slate-800">${escapeHtml(a.subject)}</span>
+                <span class="text-slate-500">${Math.max(1, Math.round(a.total_duration_sec / 60))} phút</span>
+              </div>
+              <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full bg-indigo-500 rounded-full" style="width:${w}%"></div>
+              </div>
+            </div>`;
+          }).join("")
+        : `<p class="text-slate-400 py-4 text-center">Chưa có dữ liệu ứng dụng.</p>`;
+
+      const topDoms = sum.top_domains || [];
+      const maxDom = Math.max(1, ...topDoms.map((d) => d.count || 1));
+      document.getElementById("child-top-domains").innerHTML = topDoms.length
+        ? topDoms.slice(0, 6).map((d) => {
+            const w = Math.max(8, Math.round(((d.count || 0) / maxDom) * 100));
+            return `<div class="space-y-1">
+              <div class="flex justify-between">
+                <span class="font-mono font-semibold text-slate-800 truncate">${escapeHtml(d.subject)}</span>
+                <span class="text-slate-500 shrink-0">${d.count} lượt</span>
+              </div>
+              <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full bg-sky-500 rounded-full" style="width:${w}%"></div>
+              </div>
+            </div>`;
+          }).join("")
+        : `<p class="text-slate-400 py-4 text-center">Chưa có dữ liệu trang web.</p>`;
+
+      // Requests history
+      const reqList = Array.isArray(reqs) ? reqs : [];
+      const pillCnt = document.getElementById("req-count-pill");
+      if (reqList.length) {
+        pillCnt.textContent = String(reqList.length);
+        pillCnt.classList.remove("hidden");
+      } else {
+        pillCnt.classList.add("hidden");
+      }
+
+      document.getElementById("child-requests-history").innerHTML = reqList.length
+        ? reqList.slice(0, 12).map((r) => {
+            const badge =
+              r.status === "approved"
+                ? `<span class="bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full font-bold">Ba mẹ đồng ý</span>`
+                : r.status === "rejected"
+                ? `<span class="bg-rose-100 text-rose-800 px-2.5 py-0.5 rounded-full font-bold">Chưa đồng ý</span>`
+                : `<span class="bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full font-bold">Đang chờ ba mẹ</span>`;
+            const label = r.request_type === "unlock_request" ? "Xin thêm giờ" : "Báo chặn nhầm";
+            const devTag = r.device_name
+              ? `<span class="bg-sky-50 text-sky-800 border border-sky-200 px-2 py-0.5 rounded-md font-mono text-[10px] font-semibold">Máy: ${escapeHtml(r.device_name)}</span>`
+              : "";
+            return `<div class="border border-slate-200 rounded-2xl p-3.5 space-y-2 bg-slate-50/50">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <strong class="text-slate-900">${label}</strong>
+                  <code class="bg-white border border-slate-200 px-1.5 py-0.5 rounded text-[11px]">${escapeHtml(r.subject)}</code>
+                  ${devTag}
+                </div>
+                ${badge}
+              </div>
+              <p class="text-slate-700 bg-white border border-slate-200/80 rounded-xl px-3 py-2">"${escapeHtml(r.message)}"</p>
+              ${
+                r.parent_response
+                  ? `<p class="text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 font-medium">
+                      Ba mẹ nhắn lại: "${escapeHtml(r.parent_response)}"
+                     </p>`
+                  : ""
+              }
+            </div>`;
+          }).join("")
+        : `<p class="text-slate-400 text-center py-6">Em chưa gửi lời nhắn nào cho ba mẹ.</p>`;
+
+      // Audit log
+      document.getElementById("child-audit-list").innerHTML = (Array.isArray(audits) ? audits : []).length
+        ? audits.map((a) => `<div class="bg-slate-50 border border-slate-200/80 px-3 py-2.5 rounded-xl flex flex-col sm:flex-row sm:justify-between gap-1">
+            <span><strong class="text-slate-900">${escapeHtml(a.actor_label)}</strong> · <span class="font-mono text-indigo-700">${escapeHtml(a.action)}</span></span>
+            <span class="text-slate-400 text-[11px]">${new Date(a.created_at).toLocaleString("vi-VN")}</span>
+          </div>`).join("")
+        : `<p class="text-slate-400 text-center py-6">Chưa có thay đổi quy định nào.</p>`;
+
       clearInterval(childAutoRefreshTimer);
       childAutoRefreshTimer = setInterval(() => {
         if (currentMe && !document.hidden) loadChildPortal(currentMe);
-      }, 15000);
-
-      document.getElementById("child-greeting").textContent = `Hôm nay ${sum.child_name || me.user.full_name} đã dùng gì?`;
-      document.getElementById("child-stats").textContent =
-        `Trong 7 ngày qua em dùng máy khoảng ${Math.round((sum.total_duration_sec || 0) / 60)} phút (có ${sum.total_blocked_events || 0} lần gặp trang hoặc ứng dụng đang tạm khóa).`;
-
-      document.getElementById("child-top-items").innerHTML = `
-        <div class="bg-sky-50 p-3.5 rounded-xl border border-sky-100">
-          <p class="font-bold text-sky-900 mb-1.5">Ứng dụng em hay mở:</p>
-          ${(sum.top_apps || []).map((a) => `<p class="py-0.5">• <code>${escapeHtml(a.subject)}</code> (${Math.round(a.total_duration_sec / 60)} phút)</p>`).join("") || "<p class='text-slate-400'>Chưa có dữ liệu</p>"}
-        </div>
-        <div class="bg-indigo-50 p-3.5 rounded-xl border border-indigo-100">
-          <p class="font-bold text-indigo-900 mb-1.5">Trang web em hay vào:</p>
-          ${(sum.top_domains || []).map((d) => `<p class="py-0.5">• <code>${escapeHtml(d.subject)}</code> (${d.count} lần)</p>`).join("") || "<p class='text-slate-400'>Chưa có dữ liệu</p>"}
-        </div>`;
-
-      const reqHist = document.getElementById("child-requests-history");
-      reqHist.innerHTML = Array.isArray(reqs) && reqs.length
-        ? reqs.slice(0, 8).map((r) => {
-            const badge =
-              r.status === "approved"
-                ? `<span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-semibold">Ba mẹ đã đồng ý</span>`
-                : r.status === "rejected"
-                ? `<span class="bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full font-semibold">Chưa đồng ý</span>`
-                : `<span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-semibold">Đang chờ ba mẹ</span>`;
-            const label = r.request_type === "unlock_request" ? "Xin thêm giờ" : "Báo chặn nhầm";
-            return `<div class="bg-slate-50 p-2.5 rounded-xl border border-slate-100 space-y-1">
-              <div class="flex flex-wrap items-center justify-between gap-1.5">
-                <span><strong>${label}</strong> · <code>${escapeHtml(r.subject)}</code></span>
-                ${badge}
-              </div>
-              <p class="text-slate-600">"${escapeHtml(r.message)}"</p>
-              ${r.parent_response ? `<p class="text-emerald-700 font-medium">Lời nhắn của ba mẹ: "${escapeHtml(r.parent_response)}"</p>` : ""}
-            </div>`;
-          }).join("")
-        : `<p class="text-slate-400">Em chưa gửi lời nhắn nào cho ba mẹ.</p>`;
-
-      document.getElementById("child-audit-list").innerHTML = (Array.isArray(audits) ? audits : [])
-        .map((a) => `<div class="bg-slate-50 px-3 py-2 rounded-xl flex flex-col sm:flex-row sm:justify-between gap-1">
-          <span><strong>${escapeHtml(a.actor_label)}</strong>: ${escapeHtml(a.action)}</span>
-          <span class="text-slate-400">${new Date(a.created_at).toLocaleString()}</span>
-        </div>`)
-        .join("") || `<p class="text-slate-400">Chưa có thay đổi nào.</p>`;
+      }, 10000);
     }
 
     document.getElementById("child-login-form").addEventListener("submit", async (e) => {
@@ -433,49 +751,59 @@
           password: document.getElementById("c-password").value,
         }),
       });
-      const data = await res.json();
       if (!res.ok) {
-        document.getElementById("c-msg").textContent = data.detail || "Đăng nhập thất bại";
+        document.getElementById("c-msg").textContent = "Sai email hoặc mật khẩu!";
         return;
       }
-      loadChildPortal(data);
+      const me = await fetch("/api/v1/auth/me").then((r) => r.json());
+      await loadChildPortal(me);
     });
 
     document.getElementById("child-req-form").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const feedbackEl = document.getElementById("req-feedback");
-      feedbackEl.className = "text-xs font-medium text-slate-600";
-      feedbackEl.textContent = "Đang gửi...";
+      const fb = document.getElementById("req-feedback");
+      fb.textContent = "Đang gửi lời nhắn...";
+      fb.className = "text-xs font-semibold text-indigo-700";
+
+      const reqType = document.getElementById("req-type").value;
+      const body = {
+        child_id: childId,
+        device_id: selectedDeviceId || null,
+        request_type: reqType,
+        subject: document.getElementById("req-subject").value.trim(),
+        message: document.getElementById("req-message").value.trim(),
+        requested_minutes: reqType === "unlock_request" ? Number(document.getElementById("req-minutes").value || 15) : null,
+      };
       const res = await fetch("/api/v1/requests", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-CSRF-Token": childCsrf },
-        body: JSON.stringify({
-          request_type: document.getElementById("req-type").value,
-          subject: document.getElementById("req-subject").value,
-          message: document.getElementById("req-message").value,
-          requested_minutes: 15,
-        }),
+        body: JSON.stringify(body),
       });
-      const data = await res.json();
       if (res.ok) {
-        feedbackEl.className = "text-xs font-medium text-emerald-700";
-        feedbackEl.textContent = "Đã gửi lời nhắn thành công! Ba mẹ sẽ phản hồi sớm nhé.";
+        fb.textContent = "Đã gửi thành công! Ba mẹ sẽ thấy ngay tên máy và lời nhắn của em.";
+        fb.className = "text-xs font-semibold text-emerald-700";
         document.getElementById("req-message").value = "";
         await refreshChildPortal();
       } else {
-        feedbackEl.className = "text-xs font-medium text-rose-600";
-        feedbackEl.textContent = `Lỗi: ${data.detail || "Không gửi được lời nhắn"}`;
+        const err = await res.json().catch(() => ({}));
+        fb.textContent = `Chưa gửi được: ${err.detail || "kiểm tra lại tên trang web (không nhập https://)"}`;
+        fb.className = "text-xs font-semibold text-rose-700";
       }
     });
 
     async function childLogout() {
+      clearInterval(childAutoRefreshTimer);
       await fetch("/api/v1/auth/logout", { method: "POST", headers: { "X-CSRF-Token": childCsrf } });
       window.location.reload();
     }
 
-    fetch("/api/v1/auth/me").then((r) => (r.ok ? r.json() : null)).then((me) => {
-      if (me) loadChildPortal(me);
-    });
+    (async () => {
+      const res = await fetch("/api/v1/auth/me");
+      if (res.ok) {
+        const me = await res.json();
+        await loadChildPortal(me);
+      }
+    })();
   </script>
 </body>
 </html>

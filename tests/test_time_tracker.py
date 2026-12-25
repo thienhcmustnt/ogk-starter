@@ -179,3 +179,30 @@ class TestScheduleAndRemoteOverrides:
         assert tt.is_paused() is True
         clock.advance(2 * 3600 + 1)
         assert tt.is_paused() is False
+
+    def test_add_15m_and_force_unlock_override_outside_7x48_schedule(self):
+        clock = FakeClock()
+        tt = TimeTracker(monotonic_fn=clock)
+        policy = _make_policy(weekday_min=90, allow_all_schedule=True)
+        # Khóa Thứ 2 khung 21:00-21:30 (slot 42)
+        policy.schedule_matrix[0][42] = False
+        tt.update_policy(policy)
+
+        late_dt = datetime(2026, 11, 30, 21, 10, tzinfo=timezone.utc)
+        assert tt.tick(False, False, now_local_override=late_dt).is_locked is True
+
+        # ADD_15M mở tạm 15 phút ngay cả khi ngoài khung giờ 21:00
+        tt.grant_bonus_minutes(15)
+        assert tt.tick(False, False, now_local_override=late_dt).is_locked is False
+
+        # Sau 15 phút -> tự khóa lại theo lịch tuần
+        clock.advance(15 * 60 + 1)
+        assert tt.tick(False, False, now_local_override=late_dt).is_locked is True
+
+        # UNLOCK_NOW mở khóa ngay lập tức kể cả ngoài khung giờ
+        tt.force_unlock()
+        assert tt.tick(False, False, now_local_override=late_dt).is_locked is False
+
+        # LOCK_NOW hủy mở tạm và khóa cứng lại ngay
+        tt.force_lock("Khóa khẩn")
+        assert tt.tick(False, False, now_local_override=late_dt).is_locked is True
