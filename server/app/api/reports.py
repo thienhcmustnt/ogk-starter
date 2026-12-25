@@ -12,11 +12,13 @@ import io
 import json
 from collections import defaultdict
 from datetime import timedelta
-from typing import Dict, List
+from pathlib import Path
+from typing import Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
+from ..core.config import settings
 from ..core.database import get_db
 from ..core.security import (
     get_authorized_child,
@@ -24,15 +26,17 @@ from ..core.security import (
     get_current_user,
     require_parent_csrf,
 )
-from ..models.domain import AuditLog, ChildRequest, Device, Event, User, utcnow
+from ..models.domain import AuditLog, ChildRequest, Device, Event, Policy, User, utcnow
 from ..schemas.payloads import (
     AuditLogOut,
     DailyUsagePoint,
+    NetworkSecurityStatusOut,
     PurgeResponse,
     ReportSummaryResponse,
+    TelemetryEventOut,
     TopItem,
 )
-from .ws import dispatch_device_command
+from .ws import dispatch_device_command, ws_manager
 
 router = APIRouter(prefix="/api/v1/reports", tags=["reports & transparency"])
 
@@ -197,6 +201,102 @@ def get_audit_logs(
         )
         for r in rows
     ]
+
+
+@router.get("/{child_id}/events", response_model=List[TelemetryEventOut])
+def get_recent_events(
+    child_id: int,
+    limit: int = Query(default=60, ge=1, le=300),
+    event_type: Optional[str] = Query(default=None),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> List[TelemetryEventOut]:
+    """NT2 & NT5: Return recent minimal telemetry events (bare exe/domain only)."""
+    child = get_authorized_child(child_id, current_user, db, allow_child_view=True)
+    q = db.query(Event).filter(Event.child_id == child.id)
+    if event_type:
+        q = q.filter(Event.type == event_type)
+    rows = q.order_by(Event.ts.desc(), Event.id.desc()).limit(limit).all()
+    return [
+        TelemetryEventOut(
+            id=r.id,
+            ts=r.ts,
+            device_id=r.device_id,
+            child_id=r.child_id,
+            type=r.type,
+            subject=r.subject,
+            duration_sec=r.duration_sec,
+            policy_id=r.policy_id,
+        )
+        for r in rows
+    ]
+
+
+@router.get("/{child_id}/network-status", response_model=NetworkSecurityStatusOut)
+def get_network_security_status(
+    child_id: int,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> NetworkSecurityStatusOut:
+    """Live Computer Networks & Security telemetry summary for the dashboard console."""
+    child = get_authorized_child(child_id, current_user, db, allow_child_view=True)
+    active_devs = (
+        db.query(Device)
+        .filter(Device.child_id == child.id, Device.revoked_at.is_(None))
+        .all()
+    )
+    ws_online = sum(1 for d in active_devs if ws_manager.is_connected(d.id))
+
+    policy_row = db.query(Policy).filter(Policy.child_id == child.id).first()
+    pol_cfg = json.loads(policy_row.config_json) if policy_row else {}
+
+    cutoff_7d = utcnow() - timedelta(days=7)
+    clock_skews = (
+        db.query(AuditLog)
+        .filter(
+            AuditLog.child_id == child.id,
+            AuditLog.action == "CLOCK_SKEW_DETECTED",
+            AuditLog.created_at >= cutoff_7d,
+        )
+        .count()
+    )
+    nt1_alerts = (
+        db.query(AuditLog)
+        .filter(
+            AuditLog.child_id == child.id,
+            AuditLog.action == "NT1_TRAY_NOT_VISIBLE_ALERT",
+            AuditLog.created_at >= cutoff_7d,
+        )
+        .count()
+    )
+
+    cert_pin: Optional[str] = None
+    pin_file = Path(__file__).resolve().parents[2] / "cert_pin_sha256.txt"
+    if pin_file.exists():
+        raw_pin = pin_file.read_text(encoding="utf-8").strip()
+        if len(raw_pin) == 64:
+            cert_pin = raw_pin
+
+    scheme = request.url.scheme.lower()
+    return NetworkSecurityStatusOut(
+        server_ts=utcnow(),
+        scheme=scheme,
+        tls_enabled=(scheme == "https" or settings.cookie_secure),
+        cert_pin_sha256=cert_pin,
+        active_devices=len(active_devs),
+        ws_online_devices=ws_online,
+        policy_version=policy_row.version if policy_row else 0,
+        policy_signature=policy_row.signature if policy_row else "",
+        policy_updated_at=policy_row.updated_at if policy_row else None,
+        offline_expiry_days=int(pol_cfg.get("offline_expiry_days", 7)),
+        offline_expiry_mode=str(pol_cfg.get("offline_expiry_mode", "fail_open_with_education_only")),
+        enforce_safesearch=bool(pol_cfg.get("enforce_safesearch", True)),
+        block_doh_endpoints=bool(pol_cfg.get("block_doh_endpoints", True)),
+        clock_skew_alerts_7d=clock_skews,
+        nt1_tray_alerts_7d=nt1_alerts,
+        retention_days=settings.retention_days,
+    )
 
 
 @router.get("/{child_id}/export")

@@ -955,7 +955,7 @@ def _cli_main() -> None:
     parser.add_argument("--cert-pin", default=None, help="SHA-256 fingerprint of server TLS cert")
     parser.add_argument("--enroll", default=None, help="8-character pairing code from parent dashboard")
     parser.add_argument("--child-name", default="Em", help="Child display name")
-    parser.add_argument("--foreground", action="store_true", help="Run interactively without SCM")
+    parser.add_argument("--foreground", "--run", dest="foreground", action="store_true", help="Run interactively without SCM")
     parser.add_argument(
         "--with-tray",
         action="store_true",

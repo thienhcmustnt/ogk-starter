@@ -1,0 +1,131 @@
+% ============================================================================
+% CHƯƠNG 1: TỔNG QUAN ĐỀ TÀI, TRIẾT LÝ MINH BẠCH VÀ KHUNG PHÁP LÝ
+% ============================================================================
+\chapter{Tổng quan đề tài, Triết lý minh bạch và Khung pháp lý}
+
+\section{Đặt vấn đề và bối cảnh thực tiễn}
+
+Trong kỷ nguyên chuyển đổi số giáo dục, máy tính cá nhân và mạng Internet đã trở thành công cụ học tập không thể thiếu đối với học sinh tiểu học và trung học cơ sở (đặc biệt nhóm tuổi 6--11). Trẻ em thường xuyên sử dụng máy tính Windows để tra cứu từ điển, làm bài tập trực tuyến trên các nền tảng như \code{olm.vn}, \code{vio.edu.vn}, \code{khanacademy.org} hay học lập trình kéo thả với \code{scratch.mit.edu}. Tuy nhiên, song hành với lợi ích giáo dục là hai thách thức lớn đối với gia đình: (i) nguy cơ mất cân bằng thời gian sử dụng màn hình (lạm dụng trò chơi điện tử, video ngắn, thức khuya) và (ii) nguy cơ tiếp xúc nội dung không phù hợp với lứa tuổi hoặc các nền tảng mạng xã hội chưa dành cho trẻ dưới 13 tuổi.
+
+Hiện nay, nhiều công cụ kiểm soát phụ huynh thương mại trên thị trường đi theo hướng \textit{giám sát ẩn} (stealth monitoring / spyware): tự ẩn tiến trình, ghi lại từng phím bấm (keylogger), chụp ảnh màn hình định kỳ, lưu toàn bộ đường dẫn URL và đọc nội dung tin nhắn của trẻ. Cách tiếp cận này gây ra ba hệ lụy nghiêm trọng:
+\begin{enumerate}
+  \item \textbf{Tổn hại niềm tin trong gia đình:} Khi trẻ phát hiện bị theo dõi lén lút mà không được giải thích, trẻ dễ nảy sinh tâm lý phản kháng và tìm cách vượt rào kỹ thuật.
+  \item \textbf{Rủi ro lộ lọt dữ liệu nhạy cảm của trẻ em:} Việc thu thập quá mức (full URL, ảnh chụp màn hình, lịch sử gõ phím) tạo ra kho dữ liệu cực kỳ nhạy cảm, đi ngược lại nguyên tắc tối thiểu hóa dữ liệu trong các chuẩn bảo vệ dữ liệu cá nhân hiện đại.
+  \item \textbf{Nguy cơ bị lạm dụng thành phần mềm theo dõi người lớn (stalkerware):} Một công cụ có chế độ ẩn biểu tượng và chống gỡ bỏ kiểu mã độc rất dễ bị kẻ xấu cài lén lên máy tính của vợ/chồng hoặc người trưởng thành mà không có sự đồng thuận.
+\end{enumerate}
+
+Xuất phát từ thực tế đó, nhóm thực hiện đề tài \textbf{OGK} (\textit{Ông Giáo Khuyên --- Companion Parental Control}): \textbf{``Xây dựng ứng dụng hỗ trợ quản lý việc sử dụng máy tính của trẻ em''} theo triết lý xuyên suốt \textit{``Công cụ đồng hành, không phải phần mềm theo dõi lén''}. Hệ thống vận hành theo kiến trúc Client--Server phân tán trên nền tảng Windows 10/11 (x64), kết hợp kiểm soát mạng ở tầng phân giải tên miền (DNS Proxy cục bộ), kiểm soát tiến trình theo mã băm thực thi (SHA-256), đồng bộ chính sách có chữ ký toàn vẹn (HMAC-SHA256) qua kênh truyền bảo mật (TLS 1.2+ kèm Certificate Pinning), đồng thời đặt quyền được biết và tiếng nói của trẻ làm trung tâm.
+
+\section{Mục tiêu học tập và phạm vi đồ án}
+
+Hệ thống OGK được thiết kế và hiện thực nhằm đáp ứng trọn vẹn sáu mục tiêu học tập cốt lõi (Learning Outcomes --- LO1 đến LO6) của môn học Mạng máy tính:
+
+\begin{table}[htbp]
+\centering
+\caption{Ánh xạ mục tiêu học tập (LO1--LO6) vào thiết kế thực tế của hệ thống OGK}
+\label{tab:lo-mapping}
+\small
+\begin{tabularx}{\textwidth}{@{} C{1.3cm} L{5.4cm} Y @{}}
+\toprule
+\rowcolor{ogkTintBlue}
+\textbf{Mã LO} & \textbf{Mục tiêu học tập yêu cầu} & \textbf{Minh chứng hiện thực trong hệ thống OGK} \\
+\midrule
+\textbf{LO1} & Thiết kế kiến trúc Client--Server phân tán và đặc tả giao thức đồng bộ cấu hình, sự kiện. & Kiến trúc 3 tầng (Windows Agent Service + Tray UI, FastAPI Server + SQLite WAL, Web Dashboard responsive); đặc tả chuẩn trong \code{contracts/api\_contract.md} và \code{shared\_schemas.py}. \\
+\addlinespace[3pt]
+\textbf{LO2} & Hiện thực và giải thích cơ chế kiểm soát mạng ở tầng DNS và tầng tiến trình trên Windows. & DNS Proxy dual-stack IPv4/IPv6 (\code{127.0.0.1:53}, \code{[::1]:53}) hỗ trợ chặn subdomain, SafeSearch, DoH Canary; App Controller dùng \code{psutil} + băm \code{SHA-256} tệp \code{.exe}. \\
+\addlinespace[3pt]
+\textbf{LO3} & Phân tích các đường vòng (bypass) và đề xuất biện pháp đối phó kèm giới hạn rõ ràng. & Thực nghiệm và phân tích 9 kỹ thuật vượt rào (đổi DNS, DoH, DoT, VPN, IP trực tiếp, Safe Mode, Boot USB, tài khoản khác, tắt tiến trình/đổi tên) trong Phụ lục M3. \\
+\addlinespace[3pt]
+\textbf{LO4} & Áp dụng bảo mật (xác thực, mã hóa, phân quyền, kiểm toán) và tối thiểu hóa dữ liệu trẻ em. & Argon2id, Cookie \code{HttpOnly/Secure/SameSite=Lax}, CSRF, Anti-IDOR tầng truy vấn, TLS 1.2+ Cert Pinning, AES-256-GCM, HMAC-SHA256, kiểm định NT2 từ chối mã \code{422}. \\
+\addlinespace[3pt]
+\textbf{LO5} & Vận dụng khung pháp lý Việt Nam về bảo vệ trẻ em lên quyết định thiết kế mã nguồn. & Luồng ghép đôi 8 ký tự ghi nhận đồng ý cha mẹ (NĐ 13/2023), khóa cứng đường dây 111 (Luật Trẻ em 2016), tự động xóa dữ liệu sau 90 ngày và nút Purge đồng bộ. \\
+\addlinespace[3pt]
+\textbf{LO6} & Đo lường, kiểm thử và bảo vệ lựa chọn kỹ thuật trước phản biện trực tiếp. & 113 bài kiểm thử tự động (\code{pytest}), 10 kịch bản E2E trực tiếp qua TLS/WSS/DNS, bộ benchmark thực nghiệm M4 ($\ge 35$ mẫu/phép đo) và M5 (3 kịch bản chịu lỗi). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Phạm vi triển khai kỹ thuật:}
+\begin{itemize}
+  \item \textbf{Nền tảng đầu cuối:} Hệ điều hành Windows 10/11 (x64), sử dụng Python 3.11+ (kiểm thử thực tế trên Python 3.13.5), \code{pywin32}, \code{psutil}, \code{dnslib}, \code{pystray} và \code{tkinter}.
+  \item \textbf{Máy chủ điều phối:} FastAPI + Uvicorn chạy HTTPS (TLS 1.2+ tự ký cho môi trường phòng lab, hỗ trợ SAN đa IP LAN), SQLAlchemy 2.0 trên SQLite chế độ WAL (\code{Write-Ahead Logging}), hỗ trợ đồng thời REST API và WebSocket.
+  \item \textbf{Giao diện web:} Web Dashboard phục vụ đồng thời vai trò \code{parent} và \code{child-view}, thiết kế responsive tương thích tốt với trình duyệt điện thoại di động lẫn máy tính để bàn.
+  \item \textbf{Đối tượng trọng tâm:} Trẻ em nhóm tuổi 6--11 với chính sách mặc định an toàn (\code{data/default\_policy\_6\_11.json}) và bộ dữ liệu phân loại 220+ tên miền hoàn toàn an toàn, không chứa tên miền người lớn thật.
+\end{itemize}
+
+\section{Triết lý thiết kế bắt buộc: Sáu nguyên tắc minh bạch (NT1--NT6)}
+
+Sáu nguyên tắc minh bạch (NT1--NT6) không phải khuyến nghị hình thức mà là \textbf{ràng buộc bất biến ở cấp độ kiến trúc và mã nguồn}. Mọi API, lược đồ cơ sở dữ liệu và tiến trình trên máy trẻ đều phải vượt qua các bài kiểm thử tự động xác minh NT1--NT6 (\code{tests/test\_privacy\_nt.py} và \code{tests/test\_windows\_service.py}).
+
+\begin{ntbox}[Sáu nguyên tắc minh bạch bắt buộc (NT1--NT6) trong mã nguồn OGK]
+\begin{description}[leftmargin=1.4cm, style=nextline, itemsep=4pt]
+  \item[\textbf{NT1 --- Trẻ biết mình đang được hỗ trợ (Nhận biết):}]
+    Không tồn tại chế độ chạy ẩn (stealth mode). Biểu tượng OGK luôn hiển thị trên khay hệ thống (System Tray) và gửi nhịp tim cục bộ (\code{POST /ipc/tray-heartbeat}) mỗi 10 giây tới Windows Service. Nếu Tray UI mất kết nối quá 30 giây, Service tự động tạm dừng thực thi ngầm DNS Proxy và App Controller, đồng thời ghi sự kiện kiểm toán \code{NT1\_TRAY\_NOT\_VISIBLE\_ALERT} gửi về máy chủ. Hệ thống cũng cung cấp màn hình \textit{``Ứng dụng này ghi nhận gì về em''} bằng ngôn ngữ tiểu học.
+  \item[\textbf{NT2 --- Tối thiểu hóa dữ liệu (Data Minimisation):}]
+    Lược đồ bảng \code{events} chỉ gồm đúng 7 trường nghiệp vụ (\code{ts}, \code{device\_id}, \code{child\_id}, \code{type}, \code{subject}, \code{duration\_sec}, \code{policy\_id}) cùng \code{idempotency\_key} chống trùng. Hàm kiểm định \code{is\_valid\_nt2\_subject()} trong \code{contracts/shared\_schemas.py} cưỡng chế trường \code{subject} chỉ được chứa tên tệp thực thi trần (ví dụ \code{chrome.exe}) hoặc tên miền trần (ví dụ \code{youtube.com}); mọi gói tin chứa \code{http://}, \code{/}, \code{?}, \code{=}, khoảng trắng hoặc đường dẫn tệp đều bị từ chối với mã HTTP \code{422 Unprocessable Entity}.
+  \item[\textbf{NT3 --- Trẻ có tiếng nói (Child Voice):}]
+    Mọi cửa sổ cảnh báo hết giờ hoặc chặn nội dung đều đi kèm hai nút hành động trực tiếp: \textbf{``Xin thêm giờ''} (\code{unlock\_request}) và \textbf{``Em nghĩ trang này bị chặn nhầm''} (\code{false\_positive\_report}). Yêu cầu được gửi thẳng về máy chủ (hoặc đệm ngoại tuyến nếu mất mạng), hiển thị trên Dashboard phụ huynh kèm trạng thái phê duyệt/từ chối và lời nhắn phản hồi gửi ngược về máy trẻ.
+  \item[\textbf{NT4 --- Mọi hành động phải giải thích được (Explainability):}]
+    Mọi mục luật trong \code{blocked\_domains}, \code{blocked\_apps} và \code{category\_rules} bắt buộc mang theo hai trường \code{reason} (lý do, tối thiểu 3 ký tự) và \code{created\_by} (người thiết lập). Khi chặn ứng dụng hay trang web, Service đẩy bản tin \code{LocalIPCBlockNotice} sang Tray UI bật hộp thoại giải thích rõ ràng, tuyệt đối không im lặng hay giả mạo lỗi mạng.
+  \item[\textbf{NT5 --- Minh bạch hai chiều (Two-way Transparency):}]
+    Tài khoản vai trò \code{child-view} được cấp quyền truy cập chế độ chỉ đọc vào đúng các endpoint báo cáo \code{GET /api/v1/reports/\{child\_id\}/summary} và nhật ký kiểm toán \code{GET /api/v1/reports/\{child\_id\}/audit-logs} mà phụ huynh xem. Nhờ đó, trẻ nhìn thấy chính xác thống kê sử dụng của mình và mọi thay đổi luật mà phụ huynh đã thực hiện.
+  \item[\textbf{NT6 --- An toàn có ưu tiên tuyệt đối (Safety First):}]
+    Hệ thống khóa cứng danh sách miễn chặn vĩnh viễn (\code{NT6\_IMMUTABLE\_WHITELIST\_DOMAINS} và \code{NT6\_IMMUTABLE\_WHITELIST\_APPS}) ở cả tầng kiểm định chính sách Server lẫn tầng xử lý ưu tiên số 1 của DNS Proxy và App Controller. Tổng đài quốc gia bảo vệ trẻ em \textbf{111} (\code{tongdai111.vn}, \code{111.gov.vn}), các đường dây cứu hộ (\code{113}, \code{114}, \code{115}), cổng thông tin Chính phủ/Bộ GD\&ĐT (\code{moet.gov.vn}, \code{chinhphu.vn}, \code{moh.gov.vn}, \code{bocongan.gov.vn}) và các cổng giáo dục cốt lõi (\code{edu.vn}, \code{vnedu.vn}, \code{olm.vn}, \code{vio.edu.vn}) không bao giờ có thể bị chặn hay xóa khỏi danh sách trắng.
+\end{description}
+\end{ntbox}
+
+\begin{warnbox}[Danh mục cấm bắt buộc (Anti-Spyware \& Ethics Boundary)]
+Nhóm tuân thủ tuyệt đối bốn ranh giới cấm của đề cương môn học:
+\begin{enumerate}
+  \item \textbf{Không} đọc nội dung tin nhắn, thư điện tử, tài liệu học tập, tiêu đề cửa sổ, tổ hợp phím (keylogger) hay chụp ảnh màn hình (screenshot).
+  \item \textbf{Không} hiện thực kỹ thuật ẩn tiến trình, ẩn dịch vụ Windows, rootkit mức nhân hay cơ chế chống gỡ cài đặt kiểu mã độc.
+  \item \textbf{Không} gửi bất kỳ dữ liệu đo lường nào tới dịch vụ phân tích của bên thứ ba (zero third-party telemetry).
+  \item \textbf{Không} thử nghiệm trên trẻ em thật hoặc máy tính chưa có sự đồng ý; \textbf{tuyệt đối không} sử dụng, truy cập hay đưa bất kỳ tên miền nội dung người lớn thật nào vào mã nguồn hay bộ dữ liệu kiểm thử (100\% tên miền mô phỏng nhóm \code{age\_inappropriate} tuân thủ chuẩn RFC 2606 dùng hậu tố \code{.example.*}).
+\end{enumerate}
+\end{warnbox}
+
+\section{Ánh xạ khung pháp lý Việt Nam vào quyết định thiết kế (LO5)}
+
+Việc xây dựng hệ thống quản lý sử dụng máy tính liên quan trực tiếp đến dữ liệu cá nhân và quyền trẻ em không chỉ là bài toán kỹ thuật mạng mà còn phải tuân thủ chặt chẽ khung pháp lý Việt Nam hiện hành. Bảng~\ref{tab:legal-mapping} tổng hợp cách nhóm chuyển hóa từng quy định pháp lý thành cơ chế kỹ thuật cụ thể trong mã nguồn OGK.
+
+\begin{table}[htbp]
+\centering
+\caption{Ánh xạ khung pháp lý Việt Nam vào quyết định thiết kế kỹ thuật trong OGK}
+\label{tab:legal-mapping}
+\small
+\begin{tabularx}{\textwidth}{@{} L{3.6cm} L{4.6cm} Y @{}}
+\toprule
+\rowcolor{ogkTintBlue}
+\textbf{Văn bản pháp lý} & \textbf{Yêu cầu pháp lý trọng tâm} & \textbf{Quyết định thiết kế cụ thể trong mã nguồn OGK} \\
+\midrule
+\textbf{Nghị định 13/2023/NĐ-CP} (Bảo vệ dữ liệu cá nhân, Điều 20 về trẻ em) &
+Xử lý dữ liệu cá nhân của trẻ em phải có sự đồng ý của cha mẹ/người giám hộ; áp dụng nguyên tắc tối thiểu dữ liệu; bảo đảm quyền truy cập và quyền yêu cầu xóa dữ liệu. &
+(1) Luồng ghép đôi mã 8 ký tự (\code{POST /api/v1/enroll/code}, hạn 10 phút, dùng 1 lần) đóng vai trò bằng chứng đồng ý rõ ràng của cha mẹ;
+(2) Kiểm định NT2 từ chối HTTP \code{422} mọi dữ liệu vượt phạm vi siêu dữ liệu;
+(3) Tác vụ nền \code{retention.py} tự động xóa sự kiện $> 90$ ngày và nút Purge (\code{DELETE /api/v1/reports/\{child\_id\}/purge}) xóa đồng thời trên Server và bộ đệm cục bộ Agent qua lệnh \code{PURGE\_CACHE}. \\
+\addlinespace[4pt]
+\textbf{Luật Trẻ em 2016} (Điều 21, Điều 54 về quyền bí mật đời sống riêng tư \& tiếp cận tổng đài 111) &
+Trẻ em có quyền bất khả xâm phạm về đời sống riêng tư; được bảo vệ trên môi trường mạng và luôn được tiếp cận Tổng đài quốc gia bảo vệ trẻ em 111. &
+(1) Không thu thập nội dung tin nhắn/màn hình/URL chi tiết;
+(2) Khóa cứng danh sách miễn chặn NT6 gồm \code{111}, \code{tongdai111.vn}, \code{111.gov.vn}, các dịch vụ cứu hộ \code{113/114/115} ở cả Server Validator lẫn DNS Proxy;
+(3) Ghi nhận quyền tham gia, bày tỏ ý kiến của trẻ qua cơ chế NT3 và minh bạch hai chiều NT5. \\
+\addlinespace[4pt]
+\textbf{Luật An ninh mạng 2018} (Điều 29 về bảo vệ trẻ em trên không gian mạng) &
+Ngăn chặn, lọc nội dung gây hại cho trẻ em theo lứa tuổi; bảo đảm an toàn thông tin và phòng chống xâm nhập trái phép. &
+(1) Chính sách mặc định 6--11 tuổi chặn mạng xã hội và nhóm nội dung không phù hợp, cưỡng chế SafeSearch và chặn DoH;
+(2) Bảo vệ kênh truyền bằng TLS 1.2+ kèm Certificate Pinning, ký toàn vẹn chính sách HMAC-SHA256, mã hóa bí mật lưu trữ AES-256-GCM và chống IDOR ở tầng truy vấn. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Bố cục báo cáo}
+
+Ngoài Chương 1 giới thiệu tổng quan, báo cáo chính được tổ chức thành năm chương tiếp theo và đi kèm một Phụ lục kỹ thuật mạng chuyên sâu nộp riêng (\code{docs/BaoCaoKyThuatMang.pdf}):
+\begin{itemize}
+  \item \textbf{Chương 2 --- Phân tích yêu cầu và Kiến trúc hệ thống:} Trình bày đặc tả chức năng F1--F5, sơ đồ kiến trúc phân tán, lược đồ cơ sở dữ liệu 12 bảng và đặc tả các giao thức đồng bộ (Enrollment, Heartbeat, HMAC Policy, WebSocket, Local IPC, Offline Expiry).
+  \item \textbf{Chương 3 --- Thiết kế chi tiết và Hiện thực các phân hệ:} Đi sâu vào từng phân hệ mã nguồn (\code{contracts/}, \code{data/}, \code{server/}, \code{agent/service/}, \code{dashboard/}, \code{agent/tray\_ui/}) và các điểm khớp nối kỹ thuật.
+  \item \textbf{Chương 4 --- Bảo mật, Quyền riêng tư và Mô hình mối đe dọa:} Phân tích phòng thủ theo chiều sâu, bảng STRIDE gồm 9 mối đe dọa trọng yếu, checklist OWASP ASVS và bảng kiểm soát dữ liệu \code{PRIVACY.md}.
+  \item \textbf{Chương 5 --- Kiểm thử tự động, Đánh giá thực nghiệm và Triển khai thực tế:} Trình bày kết quả 113 kiểm thử tự động, 10 kịch bản E2E trực tiếp, kết quả triển khai thực tế trên mạng LAN 3 thiết bị và quá trình phát hiện/xử lý các sự cố kỹ thuật thực địa.
+  \item \textbf{Chương 6 --- Phân công công việc, Đánh giá đóng góp và Kết luận:} Bảng phân công và tự đánh giá phần trăm đóng góp của 03 thành viên, tổng hợp khai báo sử dụng AI, các hạn chế hiện tại và hướng phát triển.
+  \item \textbf{Phụ lục độc lập (\code{docs/BaoCaoKyThuatMang.pdf}):} Trình bày chuyên sâu trọn vẹn sáu hạng mục đào sâu kỹ thuật hệ thống và mạng \textbf{M1--M6} kèm kết quả đo thực nghiệm ($\ge 35$ mẫu/phép đo) và biểu đồ phân tích.
+\end{itemize}

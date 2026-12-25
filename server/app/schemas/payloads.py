@@ -103,6 +103,7 @@ class DeviceSummary(BaseModel):
     last_quota_used_sec: int
     tray_visible: bool
     revoked_at: Optional[datetime]
+    ws_connected: bool = False
 
 
 # ---------------------------------------------------------------------------
@@ -268,6 +269,49 @@ class AuditLogOut(BaseModel):
     old_value: Optional[Dict[str, Any]] = None
     new_value: Optional[Dict[str, Any]] = None
     created_at: datetime
+
+
+class TelemetryEventOut(BaseModel):
+    """NT2 strict 7-field event projection for live activity feed."""
+    id: int
+    ts: datetime
+    device_id: str
+    child_id: int
+    type: str
+    subject: str
+    duration_sec: int
+    policy_id: Optional[int] = None
+
+
+class CommandHistoryOut(BaseModel):
+    command_id: int
+    device_id: str
+    device_name: str
+    command: str
+    payload: Dict[str, Any] = Field(default_factory=dict)
+    issued_by: str
+    created_at: datetime
+    delivered_at: Optional[datetime] = None
+    acked_at: Optional[datetime] = None
+
+
+class NetworkSecurityStatusOut(BaseModel):
+    server_ts: datetime
+    scheme: str
+    tls_enabled: bool
+    cert_pin_sha256: Optional[str] = None
+    active_devices: int
+    ws_online_devices: int
+    policy_version: int
+    policy_signature: str
+    policy_updated_at: Optional[datetime] = None
+    offline_expiry_days: int
+    offline_expiry_mode: str
+    enforce_safesearch: bool
+    block_doh_endpoints: bool
+    clock_skew_alerts_7d: int
+    nt1_tray_alerts_7d: int
+    retention_days: int
 
 
 class PurgeResponse(BaseModel):

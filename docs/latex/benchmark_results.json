@@ -1,0 +1,179 @@
+{
+  "timestamp_utc": "2026-12-21T06:29:53.965609+00:00",
+  "environment": {
+    "os": "Windows 11 (10.0.26300)",
+    "machine": "AMD64",
+    "python": "3.13.5",
+    "cpu_cores_logical": 16,
+    "ram_total_gb": 15.31
+  },
+  "m1_packet_captures": {
+    "blocked_tiktok": {
+      "qname": "tiktok.com",
+      "query_len_bytes": 28,
+      "response_len_bytes": 28,
+      "txid_hex": "0x9322",
+      "rcode": "NXDOMAIN",
+      "latency_ms": 3.197,
+      "query_hex": "93 22 01 00 00 01 00 00 00 00 00 00 06 74 69 6b 74 6f 6b 03 63 6f 6d 00 00 01 00 01",
+      "response_hex": "93 22 85 83 00 01 00 00 00 00 00 00 06 74 69 6b 74 6f 6b 03 63 6f 6d 00 00 01 00 01"
+    },
+    "safesearch_google": {
+      "qname": "google.com",
+      "query_len_bytes": 28,
+      "response_len_bytes": 74,
+      "txid_hex": "0x578c",
+      "rcode": "NOERROR",
+      "answers": [
+        "google.com. 5 forcesafesearch.google.com.",
+        "forcesafesearch.google.com. 1 216.239.38.120"
+      ],
+      "latency_ms": 160.753
+    },
+    "allowed_nt6_olm": {
+      "qname": "olm.vn",
+      "rcode": "NOERROR",
+      "answers": [
+        "172.67.74.218",
+        "104.26.6.19",
+        "104.26.7.19"
+      ],
+      "latency_ms": 194.372
+    }
+  },
+  "f2_accuracy": {
+    "education_20_total": 20,
+    "education_20_false_positives": 0,
+    "entertainment_10_allowed": 10,
+    "gaming_7_allowed": 7,
+    "social_media_8_blocked": 8,
+    "doh_5_blocked": 5,
+    "simulated_10_blocked": 10,
+    "block_rate_pct": 100.0
+  },
+  "m4_resources": {
+    "idle_cpu_pct": {
+      "n": 35,
+      "min": 0.0,
+      "p50": 0.0,
+      "mean": 1.559,
+      "p95": 6.331,
+      "max": 6.338,
+      "stdev": 2.421
+    },
+    "idle_ram_mb": {
+      "n": 35,
+      "min": 72.305,
+      "p50": 72.742,
+      "mean": 72.974,
+      "p95": 74.074,
+      "max": 74.242,
+      "stdev": 0.552
+    },
+    "peak_cpu_pct": {
+      "n": 35,
+      "min": 4.869,
+      "p50": 5.85,
+      "mean": 6.8,
+      "p95": 10.858,
+      "max": 11.644,
+      "stdev": 1.942
+    },
+    "peak_ram_mb": {
+      "n": 35,
+      "min": 74.082,
+      "p50": 74.613,
+      "mean": 74.856,
+      "p95": 76.787,
+      "max": 76.875,
+      "stdev": 0.806
+    }
+  },
+  "m4_dns_latency_ms": {
+    "direct_upstream_8888": {
+      "n": 50,
+      "min": 54.154,
+      "p50": 96.688,
+      "mean": 144.183,
+      "p95": 349.436,
+      "max": 526.305,
+      "stdev": 98.879
+    },
+    "via_ogk_proxy_allowed": {
+      "n": 50,
+      "min": 68.169,
+      "p50": 118.785,
+      "mean": 176.712,
+      "p95": 536.804,
+      "max": 755.325,
+      "stdev": 145.205
+    },
+    "via_ogk_proxy_blocked_nxdomain": {
+      "n": 50,
+      "min": 0.576,
+      "p50": 1.395,
+      "mean": 1.523,
+      "p95": 2.515,
+      "max": 5.559,
+      "stdev": 0.792
+    },
+    "via_ogk_proxy_safesearch": {
+      "n": 35,
+      "min": 31.334,
+      "p50": 74.395,
+      "mean": 80.075,
+      "p95": 130.431,
+      "max": 270.513,
+      "stdev": 43.571
+    },
+    "overhead_p50_ms": 22.097,
+    "overhead_p95_ms": 187.368
+  },
+  "m4_propagation_latency_ms": {
+    "policy_dashboard_to_agent": {
+      "n": 35,
+      "min": 20.975,
+      "p50": 27.149,
+      "mean": 30.764,
+      "p95": 49.873,
+      "max": 52.934,
+      "stdev": 11.011
+    },
+    "emergency_command_ws": {
+      "n": 35,
+      "min": 6.13,
+      "p50": 10.974,
+      "mean": 11.685,
+      "p95": 17.116,
+      "max": 22.387,
+      "stdev": 3.307
+    }
+  },
+  "m6_clock_skew": {
+    "simulated_rewind_seconds": 10800,
+    "quota_used_before": 38,
+    "quota_used_after": 38,
+    "clock_skew_detected": true,
+    "skew_seconds_reported": 10800
+  },
+  "m5_fault_tolerance": {
+    "scenario_1_network_loss": {
+      "queued_events": 25,
+      "first_sync_accepted": 25,
+      "replay_accepted": 0,
+      "replay_duplicates_skipped": 25,
+      "batch_sync_ms": 7.81
+    },
+    "scenario_2_server_outage": {
+      "dns_enforced_while_server_down": true,
+      "server_boot_ms": 1594.05,
+      "ws_reconnect_after_boot_ms": 1066.92,
+      "total_outage_rto_ms": 2665.32
+    },
+    "scenario_3_nt1_and_recovery": {
+      "paused_when_tray_missing_over_30s": true,
+      "nt1_auto_resume_ms": 975.9,
+      "scm_recovery_restart_delay_ms": 5000
+    }
+  }
+}

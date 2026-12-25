@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, WebSocket, WebSocketDisconnect, status
 from sqlalchemy.orm import Session
@@ -16,12 +16,14 @@ from sqlalchemy.orm import Session
 from ..core.database import get_db
 from ..core.security import (
     decode_device_access_token,
+    get_authorized_child,
     get_authorized_device,
     get_client_ip,
+    get_current_user,
     require_parent_csrf,
 )
-from ..models.domain import AuditLog, PendingCommand, User, utcnow
-from ..schemas.payloads import SendCommandRequest, SendCommandResponse
+from ..models.domain import AuditLog, Device, PendingCommand, User, utcnow
+from ..schemas.payloads import CommandHistoryOut, SendCommandRequest, SendCommandResponse
 
 logger = logging.getLogger("ogk.ws")
 router = APIRouter(tags=["commands & websocket"])
@@ -205,3 +207,39 @@ async def send_remote_command(
         command=cmd.command,
         delivered_via_ws=delivered,
     )
+
+
+@router.get("/api/v1/commands/child/{child_id}/history", response_model=List[CommandHistoryOut])
+def get_command_history(
+    child_id: int,
+    limit: int = Query(default=30, ge=1, le=200),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> List[CommandHistoryOut]:
+    """List recent remote commands & delivery/ACK status for a child's devices (Anti-IDOR)."""
+    get_authorized_child(child_id, current_user, db, allow_child_view=True)
+    devices = db.query(Device).filter(Device.child_id == child_id).all()
+    if not devices:
+        return []
+    dev_map = {d.id: d.device_name for d in devices}
+    rows = (
+        db.query(PendingCommand)
+        .filter(PendingCommand.device_id.in_(list(dev_map.keys())))
+        .order_by(PendingCommand.created_at.desc(), PendingCommand.id.desc())
+        .limit(limit)
+        .all()
+    )
+    return [
+        CommandHistoryOut(
+            command_id=r.id,
+            device_id=r.device_id,
+            device_name=dev_map.get(r.device_id, r.device_id),
+            command=r.command,
+            payload=json.loads(r.payload_json or "{}"),
+            issued_by=r.issued_by,
+            created_at=r.created_at,
+            delivered_at=r.delivered_at,
+            acked_at=r.acked_at,
+        )
+        for r in rows
+    ]

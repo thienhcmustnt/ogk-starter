@@ -136,6 +136,18 @@
         <div id="child-top-items" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm"></div>
       </div>
 
+      <!-- NT4 Transparent Active Rules Card -->
+      <div class="bg-white rounded-2xl shadow-sm p-4 sm:p-6 space-y-3 border border-slate-100">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-amber-700">Quy định hiện tại ba mẹ đang đặt cho em (NT4)</h2>
+            <p id="child-quota-summary" class="text-xs text-slate-500 mt-0.5">Đang tải quy định...</p>
+          </div>
+          <span id="child-pol-badge" class="text-xs bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-0.5 rounded-full font-semibold">v-</span>
+        </div>
+        <div id="child-active-rules" class="space-y-2 text-xs"></div>
+      </div>
+
       <!-- NT3 Child voice form + Parent Responses -->
       <div class="bg-white rounded-2xl shadow-sm p-4 sm:p-6 space-y-4 border border-slate-100">
         <div>
@@ -266,12 +278,39 @@
       document.getElementById("child-live-section").classList.remove("hidden");
       document.getElementById("child-greeting").textContent = `Hôm nay ${me.user.full_name} đã dùng gì?`;
 
-      const [sum, audits, reqs] = await Promise.all([
+      const [sum, audits, reqs, polEnv] = await Promise.all([
         fetch(`/api/v1/reports/${childId}/summary?days=7`).then((r) => r.json()),
         fetch(`/api/v1/reports/${childId}/audit-logs?limit=15`).then((r) => r.json()),
         fetch(`/api/v1/requests/${childId}`).then((r) => (r.ok ? r.json() : [])).catch(() => []),
+        fetch(`/api/v1/policy/${childId}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       ]);
 
+      if (polEnv?.policy) {
+        const p = polEnv.policy;
+        document.getElementById("child-pol-badge").textContent = `Quy định v${p.version}`;
+        document.getElementById("child-quota-summary").textContent =
+          `Ngày thường được dùng ${p.weekday_quota_minutes} phút · Cuối tuần ${p.weekend_quota_minutes} phút · Có ${p.grace_period_seconds} giây lưu bài trước khi khóa.`;
+        const rules = [
+          ...(p.blocked_domains || []).map((r) => ({ kind: "Trang web tạm khóa", target: r.target, reason: r.reason, by: r.created_by })),
+          ...(p.blocked_apps || []).map((r) => ({ kind: "Ứng dụng tạm khóa", target: r.target, reason: r.reason, by: r.created_by })),
+        ];
+        document.getElementById("child-active-rules").innerHTML = rules.length
+          ? rules
+              .map(
+                (r) => `<div class="bg-amber-50/60 border border-amber-100 rounded-xl p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                  <div>
+                    <span class="font-semibold text-amber-900">${r.kind}:</span>
+                    <code class="font-bold text-slate-800 ml-1">${escapeHtml(r.target)}</code>
+                    <p class="text-slate-600 mt-0.5">Lý do: ${escapeHtml(r.reason)}</p>
+                  </div>
+                  <span class="text-[11px] text-slate-400 shrink-0">Đặt bởi: ${escapeHtml(r.by)}</span>
+                </div>`
+              )
+              .join("")
+          : `<p class="text-slate-400">Hiện chưa có trang web hay ứng dụng nào bị khóa riêng.</p>`;
+      }
+
+      document.getElementById("child-greeting").textContent = `Hôm nay ${sum.child_name || me.user.full_name} đã dùng gì?`;
       document.getElementById("child-stats").textContent =
         `Trong 7 ngày qua em dùng máy khoảng ${Math.round((sum.total_duration_sec || 0) / 60)} phút (có ${sum.total_blocked_events || 0} lần gặp trang hoặc ứng dụng đang tạm khóa).`;
 

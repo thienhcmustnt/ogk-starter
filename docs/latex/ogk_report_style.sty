@@ -1,0 +1,251 @@
+% ============================================================================
+% OGK Academic LaTeX Report Style (Vietnamese University Standard --- XeLaTeX)
+% Designed for Computer Networks Capstone Project (HCMUS / Vietnamese CS Format)
+% ============================================================================
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{ogk_report_style}[2026/12/21 OGK Vietnamese Academic Report Style]
+
+% --- Page Geometry (Standard Vietnamese thesis/capstone margins: 3cm binding) ---
+\RequirePackage[a4paper, left=3.0cm, right=2.0cm, top=2.3cm, bottom=2.3cm, headheight=22pt]{geometry}
+
+% --- Fonts & Unicode (pdfLaTeX + T5 Vietnamese + TeX Gyre Termes/Heros/Cursor) ---
+% Compatible with MiKTeX, TeX Live, and Overleaf out-of-the-box!
+\RequirePackage[utf8]{inputenc}
+\RequirePackage[T5]{fontenc}
+\RequirePackage{tgtermes}
+\RequirePackage[scale=0.92]{tgheros}
+\RequirePackage[scale=0.86]{tgcursor}
+\RequirePackage{amsmath, amssymb}
+
+% --- Typography & Spacing ---
+\RequirePackage{setspace}
+\setstretch{1.15}
+\setlength{\parindent}{0.85cm}
+\setlength{\parskip}{3pt}
+\RequirePackage{indentfirst}
+\sloppy
+
+% --- Colors (pure xcolor without colortbl to guarantee MiKTeX/TeXLive compatibility) ---
+\RequirePackage{xcolor}
+\providecommand{\rowcolor}[1]{}
+\definecolor{ogkNavy}{HTML}{1B365D}
+\definecolor{ogkBlue}{HTML}{235789}
+\definecolor{ogkTeal}{HTML}{0F766E}
+\definecolor{ogkWarn}{HTML}{B45309}
+\definecolor{ogkDanger}{HTML}{B91C1C}
+\definecolor{ogkLightBg}{HTML}{F4F7FA}
+\definecolor{ogkTintBlue}{HTML}{EAF1F8}
+\definecolor{ogkTintTeal}{HTML}{ECFDF5}
+\definecolor{ogkTintWarn}{HTML}{FFFBEB}
+\definecolor{ogkBorder}{HTML}{CBD5E1}
+\definecolor{ogkMuted}{HTML}{475569}
+
+% --- Vietnamese Section / Float Names ---
+\AtBeginDocument{%
+  \renewcommand{\contentsname}{MỤC LỤC}%
+  \renewcommand{\listfigurename}{DANH MỤC HÌNH VẼ}%
+  \renewcommand{\listtablename}{DANH MỤC BẢNG BIỂU}%
+  \renewcommand{\figurename}{Hình}%
+  \renewcommand{\tablename}{Bảng}%
+  \renewcommand{\bibname}{TÀI LIỆU THAM KHẢO}%
+  \renewcommand{\chaptername}{CHƯƠNG}%
+}
+
+% --- Tables, Lists, Floats, Graphics ---
+\RequirePackage{graphicx}
+\RequirePackage{float}
+\RequirePackage{booktabs}
+\RequirePackage{tabularx}
+\RequirePackage{longtable}
+\RequirePackage{multirow}
+\RequirePackage{array}
+\RequirePackage{enumitem}
+\setlist[itemize]{topsep=2pt, itemsep=1.5pt, parsep=0.5pt, leftmargin=1.4em}
+\setlist[enumerate]{topsep=2pt, itemsep=1.5pt, parsep=0.5pt, leftmargin=1.6em}
+\renewcommand{\arraystretch}{1.15}
+
+% Custom column types for clean ragged-right wrapped tables
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+% --- Captions ---
+\RequirePackage[font=small, labelfont={bf, color=ogkNavy}, textfont={it}, justification=centering, skip=6pt]{caption}
+
+% --- Headers & Footers ---
+\RequirePackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{ogkMuted}\nouppercase{\leftmark}}
+\fancyhead[R]{\footnotesize\color{ogkMuted}Đồ án Mạng máy tính --- Hệ thống OGK}
+\fancyfoot[C]{\small\color{ogkNavy}\textbf{\thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.0pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{ogkBorder}\leaders\hrule height \headrulewidth\hfill}}
+
+\fancypagestyle{plain}{%
+  \fancyhf{}
+  \fancyfoot[C]{\small\color{ogkNavy}\textbf{\thepage}}
+  \renewcommand{\headrulewidth}{0pt}
+}
+
+% --- Chapter & Section Styling ---
+\RequirePackage{titlesec}
+\titleformat{\chapter}[display]
+  {\normalfont\bfseries\color{ogkNavy}}
+  {\normalsize\sffamily\MakeUppercase{\chaptername}\ \thechapter}
+  {2pt}
+  {\Large\bfseries}
+  [\vspace{2pt}{\color{ogkNavy}\titlerule[1.1pt]}]
+\titlespacing*{\chapter}{0pt}{-22pt}{12pt}
+
+\titleformat{\section}
+  {\normalfont\large\bfseries\color{ogkNavy}}
+  {\thesection}{0.55em}{}
+\titlespacing*{\section}{0pt}{10pt}{4pt}
+
+\titleformat{\subsection}
+  {\normalfont\normalsize\bfseries\color{ogkBlue}}
+  {\thesubsection}{0.55em}{}
+\titlespacing*{\subsection}{0pt}{7pt}{2pt}
+
+\titleformat{\subsubsection}
+  {\normalfont\normalsize\bfseries\itshape\color{ogkMuted}}
+  {\thesubsubsection}{0.5em}{}
+\titlespacing*{\subsubsection}{0pt}{6pt}{2pt}
+
+% --- Callout Boxes & UTF-8 Verbatim Code Blocks ---
+\RequirePackage[most]{tcolorbox}
+\RequirePackage{fancyvrb}
+
+\newtcolorbox{ogkbox}[1][]{%
+  enhanced, breakable,
+  colback=ogkLightBg, colframe=ogkNavy,
+  boxrule=0.6pt, leftrule=3pt, arc=2pt,
+  left=8pt, right=8pt, top=6pt, bottom=6pt,
+  fonttitle=\bfseries\sffamily\small\color{white},
+  colbacktitle=ogkNavy,
+  title={#1}
+}
+
+\newtcolorbox{ntbox}[1][]{%
+  enhanced, breakable,
+  colback=ogkTintTeal, colframe=ogkTeal,
+  boxrule=0.6pt, leftrule=3pt, arc=2pt,
+  left=8pt, right=8pt, top=6pt, bottom=6pt,
+  fonttitle=\bfseries\sffamily\small\color{white},
+  colbacktitle=ogkTeal,
+  title={#1}
+}
+
+\newtcolorbox{warnbox}[1][]{%
+  enhanced, breakable,
+  colback=ogkTintWarn, colframe=ogkWarn,
+  boxrule=0.6pt, leftrule=3pt, arc=2pt,
+  left=8pt, right=8pt, top=6pt, bottom=6pt,
+  fonttitle=\bfseries\sffamily\small\color{white},
+  colbacktitle=ogkWarn,
+  title={#1}
+}
+
+% Styled monospace code container (full UTF-8 Vietnamese support via Verbatim)
+\newtcolorbox{codebox}[1][]{%
+  enhanced, breakable,
+  colback=ogkLightBg, colframe=ogkBorder,
+  boxrule=0.5pt, leftrule=2.5pt, colframe=ogkBlue,
+  arc=2pt, left=6pt, right=6pt, top=4pt, bottom=4pt,
+  fonttitle=\ttfamily\footnotesize\bfseries\color{ogkNavy},
+  colbacktitle=ogkTintBlue,
+  title={#1}
+}
+
+% Inline code helper
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\badge}[2]{\colorbox{#1}{\textcolor{white}{\sffamily\bfseries\scriptsize\,#2\,}}}
+
+% --- TikZ & PGFPlots for Vector Diagrams & Charts ---
+\RequirePackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, shapes.multipart, fit, backgrounds, calc}
+\RequirePackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+% --- Hyperlinks (loaded near end) ---
+\RequirePackage[colorlinks=true, linkcolor=ogkNavy, urlcolor=ogkBlue, citecolor=ogkTeal, pdfencoding=auto, psdextra]{hyperref}
+
+% --- Vietnamese Academic Double-Border Cover Page Macro ---
+% Usage: \makeogkcover{Subtitle/Report Type}{Main Title}{Additional Note}
+\newcommand{\makeogkcover}[3]{%
+  \hypersetup{pageanchor=false}%
+  \begin{titlepage}
+    \thispagestyle{empty}
+    \begin{tikzpicture}[remember picture, overlay]
+      % Outer thick border
+      \draw[ogkNavy, line width=2.2pt]
+        ($(current page.north west)+(2.2cm,-1.8cm)$)
+        rectangle
+        ($(current page.south east)+(-1.6cm,1.8cm)$);
+      % Inner thin border
+      \draw[ogkBlue, line width=0.8pt]
+        ($(current page.north west)+(2.4cm,-2.0cm)$)
+        rectangle
+        ($(current page.south east)+(-1.8cm,2.0cm)$);
+      % Corner ornaments
+      \foreach \x/\y/\dx/\dy in {
+        2.4cm/-2.0cm/0.35cm/-0.35cm,
+        -1.8cm/-2.0cm/-0.35cm/-0.35cm,
+        2.4cm/2.0cm/0.35cm/0.35cm,
+        -1.8cm/2.0cm/-0.35cm/0.35cm%
+      } {}
+    \end{tikzpicture}
+
+    \centering
+    \vspace*{0.2cm}
+    {\normalsize\bfseries ĐẠI HỌC QUỐC GIA THÀNH PHỐ HỒ CHÍ MINH}\\[2pt]
+    {\normalsize\bfseries TRƯỜNG ĐẠI HỌC KHOA HỌC TỰ NHIÊN}\\[2pt]
+    {\normalsize\bfseries KHOA CÔNG NGHỆ THÔNG TIN}\\[4pt]
+    {\color{ogkNavy}\rule{6.5cm}{1.0pt}}
+
+    \vspace{1.2cm}
+    {\Large\bfseries\color{ogkNavy} #1}
+
+    \vspace{0.5cm}
+    {\normalsize\bfseries MÔN HỌC: MẠNG MÁY TÍNH}
+
+    \vspace{1.0cm}
+    \begin{tcolorbox}[
+      enhanced, width=0.92\textwidth,
+      colback=ogkTintBlue, colframe=ogkNavy,
+      boxrule=1.2pt, arc=4pt, top=12pt, bottom=12pt, left=10pt, right=10pt
+    ]
+      \centering
+      {\large\bfseries\color{ogkNavy} ĐỀ TÀI:}\\[6pt]
+      {\Large\bfseries\color{ogkNavy} #2}\\[8pt]
+      {\normalsize\itshape\color{ogkTeal} ``Công cụ đồng hành, không phải phần mềm theo dõi lén''}
+    \end{tcolorbox}
+
+    \vspace{0.5cm}
+    {\small\color{ogkMuted} #3}
+
+    \vspace{1.3cm}
+    \begin{flushleft}
+    \hspace{0.8cm}
+    \begin{minipage}{0.86\textwidth}
+      \renewcommand{\arraystretch}{1.35}
+      \begin{tabular}{@{} L{4.6cm} L{9.2cm} @{}}
+        \textbf{Giảng viên hướng dẫn:} & \textit{[Họ và tên Giảng viên hướng dẫn]} \\
+        \textbf{Nhóm thực hiện:}       & \textbf{Nhóm OGK} (03 sinh viên) \\
+        \textbf{Thành viên 1 (Leader):} & \textit{[Họ tên Thành viên 1]} --- MSSV: \textit{[MSSV 1]} \\
+        \textbf{Thành viên 2 (Agent):}  & \textit{[Họ tên Thành viên 2]} --- MSSV: \textit{[MSSV 2]} \\
+        \textbf{Thành viên 3 (UI/QA):}  & \textit{[Họ tên Thành viên 3]} --- MSSV: \textit{[MSSV 3]} \\
+        \textbf{Mã nguồn lưu trữ:}      & \url{https://github.com/thienhcmustnt/ogk-starter} \\
+      \end{tabular}
+    \end{minipage}
+    \end{flushleft}
+
+    \vfill
+    {\normalsize\bfseries TP. HỒ CHÍ MINH, THÁNG 12 NĂM 2026}
+    \vspace*{0.4cm}
+  \end{titlepage}
+  \hypersetup{pageanchor=true}%
+}

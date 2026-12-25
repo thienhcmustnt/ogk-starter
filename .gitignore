@@ -9,3 +9,14 @@ server/ogk.db-shm
 server/*.pem
 server/cert_pin_sha256.txt
 *.log
+
+# LaTeX build artifacts (final PDFs live in docs/*.pdf)
+docs/latex/*.aux
+docs/latex/*.lof
+docs/latex/*.lot
+docs/latex/*.out
+docs/latex/*.toc
+docs/latex/*.fls
+docs/latex/*.fdb_latexmk
+docs/latex/*.synctex.gz
+docs/latex/*.pdf

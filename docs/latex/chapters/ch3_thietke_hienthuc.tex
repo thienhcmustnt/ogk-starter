@@ -1,0 +1,141 @@
+% ============================================================================
+% CHƯƠNG 3: THIẾT KẾ CHI TIẾT VÀ HIỆN THỰC CÁC PHÂN HỆ
+% ============================================================================
+\chapter{Thiết kế chi tiết và Hiện thực các phân hệ}
+
+Toàn bộ mã nguồn hệ thống OGK được tổ chức dưới dạng kho lưu trữ đơn (monorepo) tại \code{thienhcmustnt/ogk-starter}, gồm \textbf{51 tệp mã nguồn} với tổng cộng \textbf{13.483 dòng mã} (Python, HTML, JavaScript), chia thành năm phân hệ rạch ròi để ba thành viên phát triển song song mà không xung đột:
+
+\begin{table}[htbp]
+\centering
+\caption{Thống kê quy mô mã nguồn theo từng phân hệ trong kho lưu trữ OGK}
+\label{tab:loc-stats}
+\small
+\begin{tabularx}{\textwidth}{@{} L{2.6cm} C{1.5cm} C{2.0cm} L{2.8cm} Y @{}}
+\toprule
+\rowcolor{ogkTintBlue}
+\textbf{Thư mục} & \textbf{Số tệp} & \textbf{Số dòng mã} & \textbf{Phụ trách chính} & \textbf{Vai trò trong hệ thống} \\
+\midrule
+\code{contracts/} & 2 & 373 & Thành viên 1 (Leader) & Pydantic schemas dùng chung, ký/kiểm chứng HMAC-SHA256, kiểm định NT2 \& NT6. \\
+\code{server/}    & 25 & 3.540 & Thành viên 1 (Leader) & FastAPI REST API, WebSocket Hub, SQLite WAL, Argon2id/AES-GCM, TLS 1.2+ Cert Pinning. \\
+\code{agent/}     & 9 & 5.043 & Thành viên 2 \& 3 & Windows Service (DNS Proxy, App Controller, Time Tracker, LocalStore, IPC) và Tray UI. \\
+\code{dashboard/} & 3 & 1.763 & Thành viên 3 (UI/QA) & Giao diện web Phụ huynh (5 tab responsive) và Góc minh bạch cho Trẻ (\code{/child-view}). \\
+\code{tests/}     & 12 & 2.764 & Cả nhóm (03 TV) & 113 bài kiểm thử đơn vị \& tích hợp tự động (\code{pytest}) bảo vệ toàn bộ yêu cầu F1--F5, NT1--NT6. \\
+\midrule
+\textbf{Tổng cộng} & \textbf{51} & \textbf{13.483} & \textbf{Nhóm OGK} & \textbf{Hệ thống hoàn chỉnh kèm bộ dữ liệu 220+ tên miền an toàn và 6 tài liệu kỹ thuật.} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Phân hệ Hợp đồng chung (\code{contracts/}) và Bộ dữ liệu an toàn (\code{data/})}
+
+\subsection{Hợp đồng dữ liệu dùng chung và hàm toàn vẹn HMAC-SHA256}
+
+Tệp \code{contracts/shared\_schemas.py} được cả \code{OGK-Server} và \code{OGK-Agent} import trực tiếp để đảm bảo tính nhất quán tuyệt đối ở cấp độ biên dịch/chạy:
+\begin{itemize}
+  \item \textbf{Ký và xác thực chính sách (\code{canonical\_policy\_bytes}, \code{sign\_policy\_payload}, \code{verify\_policy\_signature}):} Toàn bộ cấu hình chính sách (\code{PolicyConfigPayload}) được tuần tự hóa theo chuẩn Canonical JSON (sắp xếp khóa tăng dần, không chèn khoảng trắng dư) rồi băm HMAC-SHA256 bằng khóa bí mật thiết bị. Phía kiểm chứng dùng \code{hmac.compare\_digest()} để chống tấn công phân tích thời gian (timing attack).
+  \item \textbf{Bộ lọc tối thiểu hóa dữ liệu NT2 (\code{is\_valid\_nt2\_subject}):} Từ chối ngay lập tức mọi giá trị \code{subject} chứa tiền tố giao thức (\code{http://}, \code{https://}), ký tự đường dẫn (\code{/}, \code{\textbackslash}), tham số truy vấn (\code{?}, \code{=}, \code{\&}), khoảng trắng hoặc ký tự điều khiển.
+  \item \textbf{Danh sách bảo vệ bất biến NT6 (\code{is\_nt6\_protected\_domain}):} Kiểm tra đối sánh tên miền chính xác và mọi tên miền con của \code{tongdai111.vn}, \code{111.gov.vn}, \code{moet.gov.vn}, \code{chinhphu.vn}, \code{moh.gov.vn}, \code{bocongan.gov.vn}, \code{edu.vn}, \code{vnedu.vn}, \code{olm.vn}, \code{vio.edu.vn}. Mọi nỗ lực đưa miền thuộc nhóm này vào \code{blocked\_domains} đều bị Pydantic validator ném lỗi \code{422} trước khi lưu cơ sở dữ liệu.
+\end{itemize}
+
+\subsection{Bộ dữ liệu phân loại 220+ tên miền an toàn (\code{data/domain\_categories.json})}
+
+Tuân thủ nghiêm ngặt quy định an toàn của đề cương (tuyệt đối không sử dụng hay đính kèm bất kỳ tên miền nội dung người lớn thật nào), bộ dữ liệu \code{data/domain\_categories.json} bao gồm:
+\begin{itemize}
+  \item \textbf{220 tên miền phân loại theo 6 nhóm:} Giáo dục (\code{education}: 45 miền --- \code{olm.vn}, \code{vio.edu.vn}, \code{khanacademy.org}, \code{scratch.mit.edu}, \code{vi.wikipedia.org}, \code{ioe.vn}\dots), Giải trí phù hợp lứa tuổi (\code{entertainment}: 35 miền), Mạng xã hội (\code{social\_media}: 35 miền --- \code{tiktok.com}, \code{facebook.com}, \code{instagram.com}\dots), Trò chơi trực tuyến (\code{gaming}: 35 miền --- \code{roblox.com}, \code{steampowered.com}\dots), Nội dung không phù hợp lứa tuổi (\code{age\_inappropriate}: 35 miền --- \textbf{100\% sử dụng tên miền mô phỏng chuẩn RFC 2606} dạng \code{blocked-test-*.example.com} / \code{.example.org}), và Chưa phân loại (\code{uncategorized}: 35 miền).
+  \item \textbf{Hạ tầng an toàn bổ trợ:} 10 tên miền khẩn cấp NT6, 5 tên miền DoH canary (\code{use-application-dns.net}, \code{mask.icloud.com}\dots), 5 điểm cuối DoH phổ biến (\code{dns.google}, \code{cloudflare-dns.com}, \code{dns.quad9.net}\dots), 9 quy tắc ánh xạ SafeSearch, bộ 50 tên miền kiểm thử chuẩn (gồm 20 miền giáo dục kiểm tra dương tính giả) và 10 miền mô phỏng cần chặn.
+\end{itemize}
+
+\section{Phân hệ Máy chủ điều phối OGK-Server (\code{server/})}
+
+Máy chủ được xây dựng bằng \textbf{FastAPI} (bất đồng bộ ASGI chạy trên Uvicorn), tổ chức theo mô hình phân lớp sạch gồm \code{core/}, \code{models/}, \code{schemas/}, \code{api/} và \code{services/}. Bảng~\ref{tab:api-endpoints} tổng hợp các nhóm API chính đã hiện thực.
+
+\begin{table}[htbp]
+\centering
+\caption{Tổng hợp các nhóm điểm cuối REST API và WebSocket của OGK-Server}
+\label{tab:api-endpoints}
+\small
+\begin{tabularx}{\textwidth}{@{} L{3.0cm} L{4.6cm} L{2.4cm} Y @{}}
+\toprule
+\rowcolor{ogkTintBlue}
+\textbf{Module Router} & \textbf{Các Endpoint trọng yếu} & \textbf{Xác thực} & \textbf{Chức năng chính} \\
+\midrule
+\code{api/auth.py} & \code{POST /auth/login}, \code{/logout}, \code{GET /auth/me}, \code{POST /auth/verify-uninstall} & Cookie + CSRF / Device JWT & Đăng nhập Argon2id (khóa 15p sau 5 lần sai), hủy phiên server-side, xác thực gỡ cài đặt hợp pháp (F4). \\
+\code{api/children.py} & \code{GET/POST /api/v1/children} & Parent + CSRF & Hỗ trợ mô hình $1:n:m$, tự khởi tạo chính sách 6--11 và tùy chọn tạo tài khoản \code{child-view}. \\
+\code{api/enroll.py} & \code{POST /enroll/code}, \code{/enroll/device}, \code{/refresh}, \code{DELETE /devices/\{id\}} & Parent / Public code / Device & Sinh mã 8 ký tự (10p) + \code{cert\_pin}, cấp JWT 15p + Refresh 30d + \code{hmac\_secret}, thu hồi \& đẩy WS \code{REVOKED}. \\
+\code{api/policy.py} & \code{GET/PUT /policy/\{child\_id\}}, \code{GET /policy/domains/catalog} & Device / Parent / Child-view & Tăng \code{version}, kiểm định NT4/NT6, ký \code{HMAC-SHA256}, ghi \code{audit\_logs}, phát WS \code{SYNC\_POLICY}. \\
+\code{api/heartbeat.py} & \code{POST /api/v1/heartbeat} & Device JWT & Nhận nhịp tim 60s, phát hiện lệch đồng hồ $> 120$s (\code{CLOCK\_SKEW\_DETECTED}), giám sát NT1 \code{tray\_visible}. \\
+\code{api/ws.py} & \code{WSS /ws/device/\{id\}}, \code{POST /commands/\{id\}} & Device JWT / Parent + CSRF & Kênh đẩy lệnh khẩn $< 5$s (\code{LOCK\_NOW}, \code{UNLOCK\_NOW}, \code{ADD\_15M}, \code{PAUSE\_2H}, \code{PURGE\_CACHE}). \\
+\code{api/events.py} & \code{POST /api/v1/events/batch} & Device JWT & Nhận sự kiện theo lô, kiểm định NT2 (\code{422} nếu full URL), khử trùng bằng \code{idempotency\_key}. \\
+\code{api/reports.py} & \code{GET /summary}, \code{/audit-logs}, \code{/export}, \code{DELETE /purge} & Parent \& Child-view (NT5) & Thống kê 7 ngày, Top 10 app/domain, xuất CSV/PDF, xóa sạch Server + phát lệnh \code{PURGE\_CACHE}. \\
+\code{api/requests.py} & \code{POST /requests}, \code{GET /requests/\{id\}}, \code{POST /decision} & Child / Device / Parent & Luồng NT3 (Xin thêm giờ / Báo chặn nhầm); duyệt \code{unlock\_request} tự động đẩy lệnh \code{ADD\_15M}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Triển khai TLS 1.2+ tự ký và Certificate Pinning cho môi trường phòng lab}
+
+Để bảo đảm mọi thông tin xác thực, chính sách và sự kiện đều được mã hóa trên đường truyền LAN theo yêu cầu F5 mà không cần tên miền công cộng trả phí, nhóm xây dựng bộ công cụ \code{server/scripts/generate\_tls\_cert.py} và trình khởi chạy một lệnh \code{server/run\_tls\_server.py}:
+\begin{itemize}
+  \item Dùng thư viện \code{cryptography} tạo chứng chỉ X.509 RSA-2048 tự ký, tự động quét mọi địa chỉ IP LAN hiện tại của máy chủ (ví dụ \code{192.168.1.3}, \code{127.0.0.1}) để nhúng vào trường mở rộng \textbf{Subject Alternative Name (SAN)}.
+  \item Tính mã băm \textbf{SHA-256 của chứng chỉ dạng DER} (chuỗi 64 ký tự thập lục phân) và xuất ra tệp \code{server/cert\_pin\_sha256.txt}.
+  \item Khi khởi động bằng \code{run\_tls\_server.py}, biến môi trường \code{OGK\_COOKIE\_SECURE=true} tự động được kích hoạt và mã pin được in sẵn vào câu lệnh ghép đôi. Phía Agent gọi hàm \code{check\_remote\_cert\_pin()} trước mọi kết nối HTTPS/WSS và \textbf{ngắt kết nối ngay lập tức} nếu chứng chỉ máy chủ không khớp mã pin đã ghim (chống tấn công trung gian MITM trong mạng LAN).
+\end{itemize}
+
+\subsection{Tác vụ nền tự động xóa dữ liệu quá 90 ngày (\code{retention.py})}
+
+Tệp \code{server/app/services/retention.py} chạy song song trong vòng đời \code{lifespan} của FastAPI. Định kỳ mỗi 6 giờ (và ngay lúc khởi động), hàm \code{purge\_expired\_records()} tính mốc thời gian cắt $T_{\text{cutoff}} = T_{\text{now}} - 90\text{ ngày}$ và xóa toàn bộ bản ghi trong \code{events}, \code{audit\_logs} cũ hơn 90 ngày cùng các token/mã ghép đôi đã hết hạn.
+
+\section{Phân hệ Tác tử đầu cuối OGK-Agent Service (\code{agent/service/})}
+
+Phân hệ lõi trên máy trẻ gồm sáu module phối hợp đồng bộ bên trong bộ điều phối trung tâm \code{OGKServiceCore} (\code{agent/service/windows\_service.py}):
+
+\begin{enumerate}
+  \item \textbf{Bộ lọc DNS cục bộ Dual-Stack (\code{dns\_proxy.py}):} Lắng nghe đồng thời trên cả \textbf{IPv4 \code{127.0.0.1:53}} và \textbf{IPv6 \code{[::1]:53}} (cả UDP và TCP) bằng thư viện \code{dnslib}. Khi nhận truy vấn, bộ đánh giá \code{evaluate\_domain()} thực thi đường ống ưu tiên 6 tầng nghiêm ngặt:
+  \begin{enumerate}
+    \item \textit{Tầng 1 --- Danh sách khẩn cấp NT6:} Mọi miền/subdomain thuộc \code{NT6\_IMMUTABLE\_WHITELIST\_DOMAINS} luôn được chuyển tiếp tới upstream DNS.
+    \item \textit{Tầng 2 --- Tắt DoH tự động (DoH Canary):} Trả về \code{NXDOMAIN} cho các tên miền canary (\code{use-application-dns.net}, \code{mask.icloud.com}) để Firefox/Edge/Chrome tự hạ cấp về DNS hệ thống.
+    \item \textit{Tầng 3 --- Chặn điểm cuối DoH:} Khi \code{block\_doh\_endpoints=True}, trả về \code{NXDOMAIN} cho \code{dns.google}, \code{cloudflare-dns.com}, \code{dns.quad9.net}, \code{doh.opendns.com}, \code{mozilla.cloudflare-dns.com}.
+    \item \textit{Tầng 4 --- Danh sách cho phép/chặn \& 6 nhóm danh mục (gồm mọi subdomain):} Duyệt ngược tên miền và tên miền cha (\code{a.b.tiktok.com} $\rightarrow$ \code{b.tiktok.com} $\rightarrow$ \code{tiktok.com}); nếu thuộc danh sách chặn hoặc nhóm bị cấm (\code{social\_media}, \code{age\_inappropriate}), trả ngay \code{NXDOMAIN}, đẩy thông báo NT4 sang Tray UI và ghi 1 sự kiện NT2 \code{blocked\_domain}.
+    \item \textit{Tầng 5 --- Cưỡng chế SafeSearch:} Với \code{google.com}, \code{bing.com}, \code{duckduckgo.com}, \code{www.youtube.com} (chỉ áp dụng nếu miền không bị chặn ở Tầng 4), ánh xạ trực tiếp bản ghi \code{CNAME} kèm bản ghi \code{A}/\code{AAAA} phân giải trực tiếp tới upstream (tránh vòng lặp loopback \code{gethostbyname}).
+    \item \textit{Tầng 6 --- Chuyển tiếp Upstream có dự phòng:} Gửi trực tiếp tới \code{8.8.8.8:53} với dự phòng tự động \code{1.1.1.1:53} và bộ đệm nhận 65.535 byte hỗ trợ gói tin EDNS0.
+  \end{enumerate}
+
+  \item \textbf{Bộ kiểm soát ứng dụng theo SHA-256 (\code{app\_controller.py}):} Quét tiến trình định kỳ mỗi 2 giây bằng \code{psutil.process\_iter(['pid','name','exe'])}, lọc bỏ các tiến trình lõi Windows (\code{svchost.exe}, \code{dwm.exe}, \code{runtimebroker.exe}\dots) để tránh nhiễu báo cáo Top 10, bảo vệ tuyệt đối các tiến trình NT6 (\code{explorer.exe}, \code{ogk-tray.exe}, \code{ogk-service.exe}). Mã băm \code{SHA-256} của từng tệp \code{.exe} được tính theo khối 64 KiB và lưu cache theo bộ ba \code{(path, mtime\_ns, size)}, đảm bảo dù trẻ đổi tên \code{notepad.exe} thành \code{game.exe} hệ thống vẫn nhận diện chính xác.
+
+  \item \textbf{Bộ đếm thời gian đơn điệu (\code{time\_tracker.py}):} Sử dụng độc quyền đồng hồ đơn điệu của nhân hệ điều hành \code{time.monotonic()} để tính thời lượng sử dụng thực; tạm dừng khi \code{OpenInputDesktop} phát hiện khóa màn hình (Win+L) hoặc \code{GetLastInputInfo} ghi nhận thời gian nhàn rỗi $\ge 300$ giây. Lịch tuần $7 \times 48$ được đối chiếu bằng đồng hồ chuẩn từ máy chủ neo vào \code{time.monotonic()}, triệt tiêu hoàn toàn thủ thuật chỉnh lùi đồng hồ Windows.
+
+  \item \textbf{Kho lưu trữ cục bộ an toàn đa luồng (\code{local\_store.py}):} Lưu bản sao chính sách, thông tin xác thực và hàng đợi sự kiện ngoại tuyến vào \code{C:\textbackslash ProgramData\textbackslash OGK\textbackslash agent\_cache.db} (SQLite WAL). Toàn bộ thao tác cơ sở dữ liệu được bảo vệ bằng khóa tái nhập \code{threading.RLock()} để tránh xung đột đa luồng giữa 5 luồng nền (DNS, App, TimeTracker, Heartbeat, WebSocket). Quyền truy cập thư mục được khóa bằng lệnh \code{icacls} (kiểm tra \code{IsUserAnAdmin()} trước khi áp dụng) chỉ cho phép \code{SYSTEM} và \code{Administrators} quyền ghi.
+
+  \item \textbf{Máy chủ IPC cục bộ (\code{ipc\_server.py}) \& Tự động hoàn nguyên DNS (\code{WindowsDNSRedirector}):} Phục vụ 5 endpoint tại \code{127.0.0.1:47891} yêu cầu header \code{X-OGK-IPC-Token}. Khi Service khởi động với cờ tự trỏ DNS, \code{WindowsDNSRedirector} tự động cấu hình card mạng sang \code{127.0.0.1} / \code{::1}, đồng thời gắn bộ xử lý tín hiệu Windows \code{SetConsoleCtrlHandler} và lắng nghe lệnh WebSocket \code{REVOKED} để \textbf{luôn khôi phục lại DNS tự động (DHCP)} cho máy trẻ khi phụ huynh thu hồi thiết bị hoặc khi tắt tiến trình.
+\end{enumerate}
+
+\section{Phân hệ Giao diện Phụ huynh và Trẻ em (\code{dashboard/} \& \code{agent/tray\_ui/})}
+
+\subsection{Web Dashboard đa thiết bị cho Phụ huynh và Trẻ em}
+
+Giao diện web được xây dựng bằng HTML5, Tailwind CSS, Chart.js và JavaScript thuần (\code{dashboard/templates/index.html}, \code{child\_transparency.html}, \code{static/parent.js}), tối ưu hiển thị mượt trên màn hình điện thoại (thanh điều hướng tự xuống dòng, lưới lịch cuộn ngang, hộp thoại mã ghép đôi một chạm). Mọi thao tác ghi đều tự động gửi kèm cookie phiên (\code{credentials: "same-origin"}) và header \code{X-CSRF-Token}.
+
+Dashboard phụ huynh tổ chức thành \textbf{5 thẻ chức năng mạch lạc}: (1) \textit{Tổng quan \& Báo cáo} (4 thẻ KPI, biểu đồ 7 ngày Chart.js, Top 10 ứng dụng/tên miền, nút Xuất CSV, Xuất PDF và nút Purge xóa toàn bộ dữ liệu); (2) \textit{Hạn mức \& Lịch $7 \times 48$} (cấu hình quota ngày thường/cuối tuần, bảng ma trận 336 ô hỗ trợ nhấn kéo chuột chọn nhanh khung giờ và nút mở cả ngày); (3) \textit{Nhóm danh mục \& Lọc NT4} (cấu hình 6 nhóm danh mục, tra cứu nhanh 220+ tên miền, thêm luật chặn web/app bắt buộc nhập lý do và bảo vệ NT6); (4) \textit{Thiết bị \& Lệnh khẩn} (tạo mã ghép đôi 8 ký tự kèm lệnh cài đặt có sẵn \code{-{}-cert-pin}, các nút \textit{Khóa ngay}, \textit{Mở khóa}, \textit{+15 phút}, \textit{Tạm nghỉ 2h}, \textit{Thu hồi} và đèn cảnh báo trạng thái NT1 Tray UI); (5) \textit{Yêu cầu NT3 \& Nhật ký kiểm toán NT5}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/dashboard_overview.png}
+\caption{Giao diện thực tế Thẻ 1 --- Tổng quan \& Báo cáo trên Web Dashboard Phụ huynh (hiển thị chính sách v4 đã ký HMAC-SHA256, biểu đồ 7 ngày và các nút xuất CSV/PDF/Purge)}
+\label{fig:dash-overview}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/dashboard_devices.png}
+\caption{Giao diện thực tế Thẻ 4 --- Quản lý thiết bị, Tạo mã ghép đôi 8 ký tự, Các nút lệnh khẩn ($<5$s qua WebSocket) và Chỉ báo trạng thái minh bạch NT1}
+\label{fig:dash-devices}
+\end{figure}
+
+\subsection{Giao diện khay hệ thống Windows Tray UI (\code{agent/tray\_ui/main\_tray.py})}
+
+Tiến trình \code{main\_tray.py} sử dụng \code{pystray} và \code{tkinter} chạy trong phiên người dùng của trẻ, đảm nhiệm vai trò hiện thực trực quan bốn nguyên tắc minh bạch:
+\begin{itemize}
+  \item \textbf{Biểu tượng khay luôn hiện \& nhịp tim NT1:} Hiển thị đồng hồ đếm ngược thời gian còn lại, gửi \code{POST /ipc/tray-heartbeat} mỗi 10 giây; hỗ trợ cờ \code{-{}-mock} để kiểm thử giao diện độc lập.
+  \item \textbf{Cửa sổ giải thích lý do chặn (NT4) \& Nút phản hồi (NT3):} Định kỳ kiểm tra \code{GET /ipc/notifications}; ngay khi DNS Proxy hoặc App Controller chặn một mục tiêu, cửa sổ popup bật lên hiển thị rõ tên ứng dụng/tên miền, lý do phụ huynh đặt, ai đặt luật, kèm hai nút \textbf{``Xin thêm giờ''} và \textbf{``Em nghĩ trang này bị chặn nhầm''}.
+  \item \textbf{Màn hình minh bạch cho học sinh tiểu học (NT1 \& NT5):} Cửa sổ \textit{``Hôm nay em đã dùng gì''} (gọi \code{GET /ipc/today-summary}) và \textit{``Ứng dụng này ghi nhận gì về em''} giải thích bằng ngôn ngữ thân thiện, đồng thời đính kèm thông tin Tổng đài bảo vệ trẻ em \textbf{111} luôn sẵn sàng.
+\end{itemize}

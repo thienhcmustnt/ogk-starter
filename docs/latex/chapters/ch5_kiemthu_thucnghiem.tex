@@ -1,0 +1,115 @@
+% ============================================================================
+% CHƯƠNG 5: KIỂM THỬ TỰ ĐỘNG, ĐÁNH GIÁ THỰC NGHIỆM VÀ TRIỂN KHAI THỰC TẾ
+% ============================================================================
+\chapter{Kiểm thử tự động, Đánh giá thực nghiệm và Triển khai thực tế}
+
+\section{Chiến lược kiểm thử tự động (113 Unit \& Integration Tests)}
+
+Đề cương đồ án yêu cầu tối thiểu 15 bài kiểm thử đơn vị (unit tests) và 5 kịch bản tích hợp (integration tests). Nhóm đã xây dựng một bộ kiểm thử tự động toàn diện bằng \code{pytest} trải rộng trên \textbf{11 tệp kiểm thử} (\code{tests/test\_*.py}, 2.764 dòng mã) với tổng cộng \textbf{113 ca kiểm thử} bao phủ đồng bộ cả Server, Agent, Local IPC và TLS Certificate Pinning. Toàn bộ \textbf{113/113 ca kiểm thử đều vượt qua (100\% PASS)} trong \code{23,29 giây} trên môi trường Python 3.13.5 (Windows 11 x64).
+
+\begin{table}[htbp]
+\centering
+\caption{Tổng hợp bộ kiểm thử tự động \code{pytest} (113/113 PASS)}
+\label{tab:pytest-summary}
+\small
+\begin{tabularx}{\textwidth}{@{} L{4.6cm} C{1.4cm} C{1.6cm} Y @{}}
+\toprule
+\rowcolor{ogkTintBlue}
+\textbf{Tệp kiểm thử (\code{tests/})} & \textbf{Số hàm} & \textbf{Trạng thái} & \textbf{Phạm vi kiểm chứng chính} \\
+\midrule
+\code{test\_security\_auth.py} & 5 & \badge{ogkTeal}{PASS} & Argon2id ($\ge 10$ ký tự), AES-256-GCM chống sửa bản mã, lockout 5 lần/15p (\code{423}), hủy phiên server-side, CSRF và Anti-IDOR giữa 2 phụ huynh (\code{403}). \\
+\code{test\_protocol\_sync.py} & 6 & \badge{ogkTeal}{PASS} & Mã ghép đôi 8 ký tự (hạn 10p, dùng 1 lần), chữ ký HMAC-SHA256 từ chối giả mạo, Heartbeat phát hiện lệch giờ $> 120$s, Idempotency batch events, thu hồi thiết bị, WebSocket lệnh khẩn. \\
+\code{test\_privacy\_nt.py} & 6 & \badge{ogkTeal}{PASS} & Từ chối HTTP \code{422} mọi full URL/path/query (NT2), NT6 khóa cứng \code{111}/giáo dục, NT3 duyệt yêu cầu + \code{ADD\_15M}, NT5 \code{child-view} chỉ đọc, Retention 90 ngày, kiểm định bộ dữ liệu $\ge 220$ miền an toàn. \\
+\code{test\_integration\_e2e.py} & 5 & \badge{ogkTeal}{PASS} & 5 kịch bản tích hợp đầu--cuối: vòng đời ghép đôi $\rightarrow$ đồng bộ $\rightarrow$ báo cáo; luồng NT3 đầy đủ; nút Purge xóa Server \& đẩy \code{PURGE\_CACHE}; xuất CSV/PDF; kiểm chứng RBAC. \\
+\code{test\_leader\_tls\_and\_\allowbreak integration.py} & 5 & \badge{ogkTeal}{PASS} & Sinh chứng chỉ X.509 RSA-2048 SAN + SHA-256 Pin, mô hình đa trẻ ($1:n:m$), gỡ cài đặt hợp pháp (\code{verify-uninstall}), giao tiếp thực Local IPC giữa A \& B, đồng bộ thực \code{OGKServiceCore} $\leftrightarrow$ Server. \\
+\code{test\_dns\_proxy.py} & 10 & \badge{ogkTeal}{PASS} & Lọc tên miền \& subdomain, 0 dương tính giả trên 20 miền giáo dục, chặn $\ge 95\%$ bộ kiểm thử, SafeSearch CNAME, DoH canary/endpoint, ưu tiên bất biến NT6. \\
+\code{test\_app\_controller.py} & 9 & \badge{ogkTeal}{PASS} & Tính và cache SHA-256 tệp \code{.exe}, phát hiện ứng dụng đổi tên (\code{notepad.exe} $\rightarrow$ \code{game.exe}), bảo vệ tiến trình NT6, phát \code{LocalIPCBlockNotice} NT4. \\
+\code{test\_time\_tracker.py} & 5 & \badge{ogkTeal}{PASS} & Đếm giờ đơn điệu \code{time.monotonic()}, dừng khi khóa màn hình/idle $>5$p, chống lùi đồng hồ 3 giờ, cảnh báo 10/5/1p + ân hạn 60s, lịch $7\times 48$, lệnh \code{LOCK\_NOW/ADD\_15M/PAUSE\_2H}. \\
+\code{test\_local\_store.py} & 32 & \badge{ogkTeal}{PASS} & SQLite WAL cục bộ, hàng đợi sự kiện ngoại tuyến, chống trùng, lưu/nạp Policy kèm xác thực chữ ký, kiểm tra phân quyền ACL \code{ProgramData}. \\
+\code{test\_ipc\_server.py} & 8 & \badge{ogkTeal}{PASS} & Xác thực header \code{X-OGK-IPC-Token}, 5 endpoint \code{/ipc/*}, cơ chế đếm nhịp tim Tray UI (NT1) và đồng bộ khóa \code{duration\_sec}. \\
+\code{test\_windows\_service.py} & 3 & \badge{ogkTeal}{PASS} & Xác thực \code{check\_remote\_cert\_pin()}, tích hợp vòng đời \code{OGKServiceCore}, bảo vệ chống ẩn NT1 tạm dừng lọc khi Tray vắng $>30$s. \\
+\midrule
+\textbf{Tổng (gồm các ca tham số hóa)} & \textbf{113 ca} & \badge{ogkTeal}{100\% PASS} & \textbf{Thời gian chạy toàn bộ: 23,29 giây (\code{pytest tests/ --tb=no -q}).} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Kiểm chứng đầu--cuối trực tiếp (10/10 Live E2E Scenarios)}
+
+Bên cạnh kiểm thử đơn vị dùng \code{TestClient}, nhóm viết kịch bản \code{scripts/run\_full\_live\_verification.py} khởi chạy đồng thời các socket TCP/UDP/TLS/WSS thật (không giả lập mạng) để kiểm chứng 10 kịch bản đầu--cuối:
+\begin{enumerate}
+  \item \textbf{TLS 1.2+ Certificate Pinning:} Chấp nhận mã pin SHA-256 đúng và từ chối ngay khi mã pin bị giả mạo.
+  \item \textbf{Enrollment \& HMAC Policy:} Phụ huynh tạo mã 8 ký tự $\rightarrow$ Agent ghép đôi qua HTTPS $\rightarrow$ tải và kiểm chứng thành công chữ ký HMAC-SHA256 của Policy v1.
+  \item \textbf{Hàng rào chống stalkerware NT1:} Không có Tray UI $\rightarrow$ DNS Proxy \& App Controller tự tạm dừng; Tray UI gửi heartbeat $\rightarrow$ hệ thống tự khôi phục trong $< 2$ giây và Dashboard báo \code{tray\_visible = True}.
+  \item \textbf{Lọc DNS UDP thật:} Chặn \code{tiktok.com}, \code{www.tiktok.com} (\code{NXDOMAIN} + bật thông báo NT4 sang Tray UI), trả \code{NXDOMAIN} cho DoH canary \code{use-application-dns.net}, ánh xạ SafeSearch \code{google.com} $\rightarrow$ \code{forcesafesearch.google.com}, cho qua \code{olm.vn} \& \code{111.gov.vn} (NT6).
+  \item \textbf{Cập nhật Policy thời gian thực qua WSS:} Phụ huynh chặn thêm \code{roblox.com} $\rightarrow$ Agent đồng bộ v2 trong $< 2$ giây và lập tức trả \code{NXDOMAIN} cho \code{play.roblox.com}.
+  \item \textbf{Tiếng nói của trẻ NT3 đầu--cuối:} Tray UI $\rightarrow$ Local IPC $\rightarrow$ Agent $\rightarrow$ HTTPS \code{POST /requests} $\rightarrow$ Phụ huynh duyệt $\rightarrow$ WSS đẩy lệnh \code{ADD\_15M} (+900 giây) thực thi trong $< 2$ giây.
+  \item \textbf{Tự động làm mới JWT 15 phút:} Khi \code{access\_token} hết hạn (\code{401}), Agent tự gọi \code{/api/v1/enroll/refresh} và thực hiện lại yêu cầu thành công (\code{201}).
+  \item \textbf{Kiểm thử tải đa luồng SQLite WAL:} 4 luồng đồng thời ghi/đọc \code{LocalStore} và gọi HTTP liên tục $\rightarrow$ \textbf{0 lỗi khóa cơ sở dữ liệu}.
+  \item \textbf{Chống chỉnh đồng hồ M6:} Heartbeat gửi \code{device\_ts} lùi 3 giờ $\rightarrow$ Server trả \code{clock\_skew\_detected = True} và ghi nhận vào \code{audit\_logs}.
+  \item \textbf{Quyền xóa dữ liệu (Purge):} \code{DELETE /reports/\{id\}/purge} xóa sạch sự kiện trên Server và phát lệnh \code{PURGE\_CACHE} qua WSS làm sạch bộ đệm trên Agent.
+\end{enumerate}
+
+\section{Tóm tắt kết quả thực nghiệm độ chính xác và hiệu năng (F2, M4, M5)}
+
+Nhóm viết kịch bản đo đạc tự động \code{scripts/benchmark\_m4\_m5.py} (kết quả lưu tại \code{docs/latex/benchmark\_results.json}) trên cấu hình máy thực nghiệm \textbf{Windows 11 (10.0.26300, AMD64, 16 luồng CPU, 15,31 GB RAM, Python 3.13.5)} với tối thiểu $N = 35$--$50$ mẫu cho mỗi phép đo (vượt chuẩn $\ge 30$ mẫu của mục M4). Bảng~\ref{tab:exp-highlights} tổng hợp các chỉ số trọng yếu (biểu đồ và phân tích sâu được trình bày tại Phụ lục \code{BaoCaoKyThuatMang.pdf}).
+
+\begin{table}[htbp]
+\centering
+\caption{Tổng hợp kết quả đo đạc thực nghiệm chính (đối chiếu tiêu chí nghiệm thu F1--F4, M4--M6)}
+\label{tab:exp-highlights}
+\small
+\begin{tabularx}{\textwidth}{@{} L{4.7cm} C{2.3cm} L{4.2cm} C{2.2cm} @{}}
+\toprule
+\rowcolor{ogkTintBlue}
+\textbf{Chỉ số kiểm định} & \textbf{Tiêu chí yêu cầu} & \textbf{Kết quả đo thực tế} & \textbf{Đánh giá} \\
+\midrule
+Tỷ lệ chặn nhóm cấm (Mạng XH 8 + DoH 5 + Mô phỏng 10) & $\ge 95\%$ & \textbf{23/23 (100,0\%)} & \badge{ogkTeal}{VƯỢT CHUẨN} \\
+Dương tính giả trên 20 miền giáo dục & $0$ lỗi & \textbf{0/20 (0,0\%)} & \badge{ogkTeal}{ĐẠT TUYỆT ĐỐI} \\
+Tài nguyên Agent lúc rảnh ($N=35$) & Nhẹ, ổn định & CPU TB \textbf{1,56\%} (p50: 0,0\%); RAM TB \textbf{72,97 MB} & \badge{ogkTeal}{NHẸ, ỔN ĐỊNH} \\
+Tài nguyên Agent lúc cao điểm ($N=35$) & Không rò rỉ RAM & CPU TB \textbf{6,80\%} (p95: 10,86\%); RAM TB \textbf{74,86 MB} & \badge{ogkTeal}{ỔN ĐỊNH} \\
+Độ trễ DNS khi chặn cục bộ ($N=50$) & Phản hồi tức thì & p50 = \textbf{1,40 ms}, p95 = \textbf{2,52 ms} (\code{NXDOMAIN}) & \badge{ogkTeal}{RẤT NHANH} \\
+Độ trễ áp dụng Policy Dashboard $\rightarrow$ Agent ($N=35$) & $< 60.000$ ms & p50 = \textbf{27,15 ms}, p95 = \textbf{49,87 ms} & \badge{ogkTeal}{NHANH $>1200\times$} \\
+Độ trễ lệnh khẩn WebSocket ($N=35$) & $< 5.000$ ms & p50 = \textbf{10,97 ms}, p95 = \textbf{17,12 ms} & \badge{ogkTeal}{NHANH $>290\times$} \\
+Chống trùng đồng bộ offline (M5.1) & 0 trùng lặp & 25 sự kiện gửi lặp 2 lần: \textbf{25 accepted / 25 skipped} (7,81 ms) & \badge{ogkTeal}{CHÍNH XÁC} \\
+Phục hồi sau tắt/mở Server (M5.2) & Tự kết nối lại & Chặn DNS vẫn giữ khi Server tắt; tổng RTO = \textbf{2,67 giây} & \badge{ogkTeal}{ĐẠT} \\
+Lùi đồng hồ hệ thống 3 giờ (M6) & Không tăng quota & Quota giữ nguyên (\code{38s $\rightarrow$ 38s}); phát hiện lệch \code{10.800s} & \badge{ogkTeal}{ĐẠT} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Triển khai thực địa trên mạng LAN 3 thiết bị và xử lý sự cố thực tế}
+
+Nhóm đã tiến hành triển khai và thử nghiệm thực tế trên \textbf{ba thiết bị thật cùng mạng Wi-Fi LAN}:
+\begin{itemize}
+  \item \textbf{Thiết bị 1 --- Máy chủ OGK-Server:} Laptop Windows 11 địa chỉ IP \code{192.168.1.3}, chạy \code{server/run\_tls\_server.py --port 8443} (TLS 1.2+ tự ký với mã pin SHA-256) và mở luật tường lửa Windows Firewall Inbound TCP 8443 (\code{OGK Server 8443}).
+  \item \textbf{Thiết bị 2 --- Máy tính của trẻ:} Laptop Windows 11 thứ hai (\code{DESKTOP-AMD03DV}, IP \code{192.168.1.6}), chạy OGK-Agent ghép đôi bằng mã 8 ký tự có đối chiếu \code{--cert-pin} và bật Tray UI song hành.
+  \item \textbf{Thiết bị 3 --- Điện thoại phụ huynh:} Truy cập trực tiếp \code{https://192.168.1.3:8443/} trên trình duyệt di động để tạo mã ghép đôi, chỉnh lịch $7\times 48$, chặn \code{tiktok.com}, gửi lệnh khẩn và thu hồi thiết bị.
+\end{itemize}
+
+Quá trình thử nghiệm thực địa trên mạng thật đã giúp nhóm phát hiện và khắc phục triệt để \textbf{năm lỗi thực tế quan trọng} mà môi trường kiểm thử giả lập khó bộc lộ:
+
+\begin{table}[htbp]
+\centering
+\caption{Các sự cố kỹ thuật phát hiện trong quá trình triển khai thực địa 3 thiết bị và cách khắc phục}
+\label{tab:real-world-fixes}
+\small
+\begin{tabularx}{\textwidth}{@{} C{0.7cm} L{3.8cm} L{4.2cm} Y @{}}
+\toprule
+\rowcolor{ogkTintBlue}
+\textbf{\#} & \textbf{Hiện tượng thực địa} & \textbf{Nguyên nhân gốc rễ} & \textbf{Giải pháp khắc phục trong mã nguồn} \\
+\midrule
+1 & Chặn \code{tiktok.com} xong nhưng máy trẻ Windows 11 bị mất mạng hoặc không chặn chọn lọc được. & \code{WindowsDNSRedirector} đặt cả IPv4 (\code{127.0.0.1}) và IPv6 (\code{::1}), nhưng DNS Proxy ban đầu chỉ lắng nghe IPv4 nên toàn bộ truy vấn IPv6 bị rơi vào ``hố đen''; đồng thời SafeSearch gọi \code{socket.gethostbyname()} gây lặp loopback vào chính \code{127.0.0.1}. & Bổ sung dual-stack IPv6 \code{[::1]:53} UDP+TCP trong \code{dns\_proxy.py}; đảo thứ tự ưu tiên chặn trước SafeSearch; chuyển phân giải SafeSearch sang truy vấn UDP trực tiếp tới upstream (\code{8.8.8.8} / \code{1.1.1.1}) cho cả bản ghi \code{A} và \code{AAAA}. \\
+\addlinespace[3pt]
+2 & Nhịp tim Agent ngừng hoạt động trên máy bạn, Dashboard báo \textit{``Tray UI: Cảnh báo ẩn!''}. & Nhiều luồng cùng ghi \code{LocalStore} không có khóa tuần tự gây ngoại lệ kết thúc luồng \code{\_heartbeat\_loop}; kiểm tra NT1 chỉ chạy mỗi 60s. & Thêm \code{threading.RLock()} trong \code{local\_store.py}, khóa \code{\_http\_lock}, bọc \code{try/except} bảo vệ luồng nền và chuyển kiểm tra khôi phục NT1 sang chu kỳ 2 giây. \\
+\addlinespace[3pt]
+3 & Chạy Agent không có quyền Admin bị khóa khỏi \code{C:\textbackslash ProgramData\textbackslash OGK}. & \code{local\_store.py} gọi \code{icacls /inheritance:r} trước khi kiểm tra quyền quản trị khiến người dùng tự khóa chính mình khỏi file SQLite. & Kiểm tra \code{IsUserAnAdmin()} trước khi áp dụng ACL và xuất thông báo hướng dẫn chạy quyền Administrator rõ ràng. \\
+\addlinespace[3pt]
+4 & Phụ huynh bấm \textit{Thu hồi} hoặc đóng cửa sổ Agent bằng nút \code{X} khiến máy bạn bị kẹt DNS \code{127.0.0.1}. & Agent chưa tự động hoàn nguyên cấu hình DNS card mạng khi bị thu hồi từ xa hoặc đóng console đột ngột. & Bổ sung phát lệnh WS \code{REVOKED}, tự xử lý hoàn nguyên DNS về DHCP khi nhận \code{REVOKED} hoặc mã \code{401}, và gắn \code{SetConsoleCtrlHandler} của Win32. \\
+\addlinespace[3pt]
+5 & Trình duyệt báo lỗi không tải \code{parent.js} và gặp \code{422} khi gõ tay lệnh ghép đôi dài. & Mount thư mục \code{/static} phụ thuộc điều kiện tồn tại khi reload; người dùng gõ tay thiếu dấu cách trước \code{--child-name}. & Cố định \code{STATIC\_DIR.mkdir()} trước khi mount; tự động trả \code{cert\_pin\_sha256} từ \code{/enroll/code} để Dashboard sinh sẵn câu lệnh copy một chạm. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Sau khi áp dụng các bản vá trên (commit \code{d439166}), bài kiểm tra sống 12 truy vấn DNS đồng thời trên cả IPv4 (\code{127.0.0.1}) và IPv6 (\code{::1}) đạt \textbf{12/12 PASS}: chặn chính xác \code{tiktok.com}, \code{www.tiktok.com}, \code{www.youtube.com} bằng \code{NXDOMAIN}, trong khi \code{olm.vn}, \code{tongdai111.vn}, \code{vnexpress.net}, \code{github.com}, \code{vi.wikipedia.org} và SafeSearch \code{google.com} (cả \code{A} lẫn \code{AAAA}) đều phân giải bình thường.

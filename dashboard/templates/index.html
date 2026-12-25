@@ -3,363 +3,925 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{{ app_name }} — Bảng điều khiển Phụ huynh</title>
+  <title>{{ app_name }} — Hệ thống Quản lý Máy tính Trẻ em</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <style>
-    .slot-cell { min-width: 18px; height: 24px; cursor: pointer; user-select: none; touch-action: pan-y; }
-    @media (min-width: 640px) {
-      .slot-cell { min-width: 14px; height: 22px; }
-    }
-    .tab-btn.active { background-color: #4338ca; color: #ffffff; border-color: #4338ca; }
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    body { font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .slot-cell { min-width: 17px; height: 24px; cursor: pointer; user-select: none; touch-action: pan-y; transition: background-color 0.08s; }
+    @media (min-width: 640px) { .slot-cell { min-width: 14px; height: 22px; } }
+    .nav-item.active { background-color: rgba(99, 102, 241, 0.22); color: #ffffff; border-left: 3px solid #818cf8; }
+    .nav-item { border-left: 3px solid transparent; }
+    .subtab-btn.active { background-color: #4f46e5; color: #ffffff; border-color: #4f46e5; }
+    .range-btn.active { background-color: #4f46e5; color: #ffffff; border-color: #4f46e5; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-track { background: transparent; }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
-  <!-- Header -->
-  <header class="bg-indigo-700 text-white shadow">
-    <div class="max-w-6xl mx-auto px-3 sm:px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-      <div class="min-w-0">
-        <h1 class="text-base sm:text-xl font-bold truncate">OGK — Bảng điều khiển Phụ huynh</h1>
-        <p class="text-[11px] sm:text-xs text-indigo-100">Công cụ đồng hành minh bạch (NT1–NT6) · Không phải phần mềm theo dõi lén</p>
+<body class="bg-slate-100 text-slate-800 min-h-screen antialiased">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-5 left-4 right-4 sm:left-auto sm:right-5 z-[60] sm:max-w-md rounded-xl px-4 py-3 text-sm font-medium text-white shadow-xl"></div>
+
+  <!-- ================= LOGIN SCREEN (SPLIT LAYOUT) ================= -->
+  <section id="login-section" class="min-h-screen grid grid-cols-1 lg:grid-cols-12">
+    <!-- Brand & Architecture Highlight Panel -->
+    <div class="lg:col-span-6 bg-slate-900 text-white p-8 sm:p-12 flex flex-col justify-between relative overflow-hidden">
+      <div class="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-indigo-600/20 blur-3xl pointer-events-none"></div>
+      <div class="absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-teal-500/20 blur-3xl pointer-events-none"></div>
+
+      <div class="relative z-10 flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-900/40">
+          <svg viewBox="0 0 24 24" class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 3l7 4v5c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V7l7-4z" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M9 12l2 2 4-4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div>
+          <p class="font-bold text-lg tracking-tight">OGK Companion Console</p>
+          <p class="text-xs text-slate-400">Hệ thống quản lý máy tính trẻ em minh bạch (NT1–NT6)</p>
+        </div>
       </div>
-      <div class="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm">
-        <a href="/child-view" class="bg-indigo-600 hover:bg-indigo-500 px-3 py-1.5 rounded-lg font-medium whitespace-nowrap">Góc của trẻ (NT5)</a>
-        <a href="/docs" target="_blank" class="bg-indigo-800/60 hover:bg-indigo-800 px-2.5 py-1.5 rounded-lg whitespace-nowrap">API Docs</a>
+
+      <div class="relative z-10 my-10 space-y-6">
+        <div>
+          <span class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-teal-300 bg-teal-500/15 border border-teal-400/25 px-3 py-1 rounded-full">
+            Công cụ đồng hành · Không phải Spyware
+          </span>
+          <h1 class="text-2xl sm:text-3xl font-bold mt-4 leading-snug">
+            Quản lý thời gian học — chơi và lọc web minh bạch trên Windows
+          </h1>
+          <p class="text-sm text-slate-300 mt-3 leading-relaxed">
+            Kiến trúc Client–Server phân tán với DNS Proxy cục bộ, kiểm soát tiến trình theo SHA-256, đồng hồ đơn điệu chống chỉnh giờ và điều khiển khẩn cấp qua WebSocket.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div class="bg-white/5 border border-white/10 rounded-xl p-3.5">
+            <p class="font-semibold text-indigo-300">Lọc DNS Dual-Stack :53</p>
+            <p class="text-slate-400 mt-1">Chặn subdomain, ép SafeSearch, đối phó DoH và bảo vệ tổng đài 111 (NT6).</p>
+          </div>
+          <div class="bg-white/5 border border-white/10 rounded-xl p-3.5">
+            <p class="font-semibold text-teal-300">Bảo mật & Toàn vẹn</p>
+            <p class="text-slate-400 mt-1">TLS 1.2+ Cert Pinning, Policy ký HMAC-SHA256, Argon2id và chống IDOR.</p>
+          </div>
+          <div class="bg-white/5 border border-white/10 rounded-xl p-3.5">
+            <p class="font-semibold text-emerald-300">Tối thiểu dữ liệu (NT2)</p>
+            <p class="text-slate-400 mt-1">Không lưu Full URL, không chụp màn hình, không keylogger; tự xóa sau 90 ngày.</p>
+          </div>
+          <div class="bg-white/5 border border-white/10 rounded-xl p-3.5">
+            <p class="font-semibold text-amber-300">Minh bạch hai chiều (NT3–NT5)</p>
+            <p class="text-slate-400 mt-1">Trẻ xem cùng báo cáo, nhật ký đổi luật và gửi yêu cầu xin thêm giờ trực tiếp.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="relative z-10 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400 border-t border-white/10 pt-4">
+        <span>Tuân thủ Nghị định 13/2023/NĐ-CP &amp; Luật Trẻ em 2016</span>
+        <div class="flex gap-3">
+          <a href="/child-view" class="text-teal-300 hover:text-teal-200 font-medium">Góc của trẻ (/child-view)</a>
+          <a href="/docs" target="_blank" class="text-indigo-300 hover:text-indigo-200 font-medium">OpenAPI Docs</a>
+        </div>
       </div>
     </div>
-  </header>
 
-  <!-- Toast notification -->
-  <div id="toast" class="hidden fixed bottom-4 left-4 right-4 sm:left-auto sm:right-4 z-50 sm:max-w-sm rounded-xl px-4 py-3 text-sm text-white shadow-lg"></div>
-
-  <main class="max-w-6xl w-full mx-auto px-3 sm:px-4 py-4 sm:py-6 flex-1">
-    <!-- LOGIN SECTION -->
-    <section id="login-section" class="bg-white rounded-2xl shadow p-5 sm:p-6 max-w-md mx-auto mt-4 sm:mt-6">
-      <h2 class="text-lg font-bold text-slate-800 mb-1">Đăng nhập tài khoản Phụ huynh</h2>
-      <p class="text-xs text-slate-500 mb-4">Tài khoản demo mặc định đã điền sẵn (từ <code>seed.py</code>).</p>
-      <form id="login-form" class="space-y-3">
-        <div>
-          <label class="block text-sm font-medium mb-1">Email</label>
-          <input id="email" type="email" value="parent@ogk.local" required
-                 class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+    <!-- Login Form Panel -->
+    <div class="lg:col-span-6 bg-slate-50 flex items-center justify-center p-6 sm:p-12">
+      <div class="w-full max-w-md bg-white rounded-2xl shadow-sm border border-slate-200 p-7 sm:p-8">
+        <div class="mb-6">
+          <h2 class="text-xl font-bold text-slate-900">Đăng nhập Bảng điều khiển</h2>
+          <p class="text-xs text-slate-500 mt-1">Dành cho Phụ huynh và Quản trị viên hệ thống OGK.</p>
         </div>
-        <div>
-          <label class="block text-sm font-medium mb-1">Mật khẩu</label>
-          <input id="password" type="password" value="ParentPass2026!" required
-                 class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
-        <button type="submit"
-                class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-lg text-sm">
-          Đăng nhập
-        </button>
-        <p id="login-msg" class="text-xs text-rose-600 min-h-[1rem]"></p>
-      </form>
-      <div class="mt-4 pt-3 border-t text-xs text-slate-500 space-y-1">
-        <p><strong>Phụ huynh 1:</strong> <code>parent@ogk.local</code> / <code>ParentPass2026!</code></p>
-        <p><strong>Trẻ (chế độ minh bạch):</strong> <a href="/child-view" class="text-indigo-600 underline">Mở /child-view</a></p>
-      </div>
-    </section>
 
-    <!-- DASHBOARD WORKSPACE -->
-    <section id="dashboard-section" class="hidden space-y-4 sm:space-y-5">
-      <!-- Top Bar: User info + Child selector + Logout -->
-      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 min-w-0">
-          <div class="min-w-0">
-            <h2 id="welcome-title" class="text-base sm:text-lg font-bold text-slate-800 truncate"></h2>
-            <p class="text-xs text-slate-500">Chính sách phiên bản <strong id="policy-ver-badge">v-</strong> · Đã ký toàn vẹn HMAC-SHA256</p>
+        <form id="login-form" class="space-y-4">
+          <div>
+            <label for="email" class="block text-xs font-semibold text-slate-700 mb-1.5">Địa chỉ Email</label>
+            <input id="email" type="email" value="parent@ogk.local" required autocomplete="username"
+                   class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
           </div>
-          <select id="child-select" onchange="onChildChange()"
-                  class="w-full sm:w-auto border border-slate-300 rounded-lg px-3 py-2 text-sm bg-slate-50 font-medium"></select>
+          <div>
+            <label for="password" class="block text-xs font-semibold text-slate-700 mb-1.5">Mật khẩu</label>
+            <input id="password" type="password" value="ParentPass2026!" required autocomplete="current-password"
+                   class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+          </div>
+          <button type="submit"
+                  class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl text-sm shadow-sm transition">
+            Đăng nhập vào hệ thống
+          </button>
+          <p id="login-msg" class="text-xs text-rose-600 min-h-[1rem]"></p>
+        </form>
+
+        <div class="mt-6 pt-5 border-t border-slate-100 space-y-2.5">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Truy cập nhanh môi trường Lab</p>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <button type="button" onclick="fillDemoCreds('parent@ogk.local','ParentPass2026!')"
+                    class="border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 rounded-lg px-2.5 py-2 text-left transition">
+              <p class="font-semibold text-slate-700">Phụ huynh 1</p>
+              <p class="text-[11px] text-slate-400 truncate">parent@ogk.local</p>
+            </button>
+            <button type="button" onclick="fillDemoCreds('parent2@ogk.local','ParentTwoPass2026!')"
+                    class="border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 rounded-lg px-2.5 py-2 text-left transition">
+              <p class="font-semibold text-slate-700">Phụ huynh 2 (IDOR)</p>
+              <p class="text-[11px] text-slate-400 truncate">parent2@ogk.local</p>
+            </button>
+          </div>
+          <a href="/child-view"
+             class="flex items-center justify-between border border-teal-200 bg-teal-50/60 hover:bg-teal-50 text-teal-800 rounded-xl px-3.5 py-2.5 text-xs font-medium transition">
+            <span>Mở Cổng minh bạch dành cho Trẻ (NT5)</span>
+            <span>/child-view &rarr;</span>
+          </a>
         </div>
-        <div class="grid grid-cols-3 sm:flex gap-2">
-          <button onclick="openPairingQuick()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap">
-            + Mã ghép đôi
-          </button>
-          <button onclick="refreshAll()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium">
-            Làm mới
-          </button>
-          <button onclick="logout()" class="bg-rose-50 hover:bg-rose-100 text-rose-700 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium">
-            Đăng xuất
-          </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= MAIN APP SHELL (SIDEBAR + WORKSPACE) ================= -->
+  <div id="dashboard-section" class="hidden min-h-screen flex">
+    <!-- Mobile Drawer Backdrop -->
+    <div id="sidebar-backdrop" onclick="toggleMobileSidebar(false)" class="hidden fixed inset-0 bg-slate-900/50 z-40 lg:hidden"></div>
+
+    <!-- SIDEBAR -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-64 shrink-0 bg-slate-900 text-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+      <!-- Brand Header -->
+      <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center shrink-0">
+            <svg viewBox="0 0 24 24" class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 3l7 4v5c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V7l7-4z" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M9 12l2 2 4-4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <p class="font-bold text-sm text-white truncate">OGK Console</p>
+            <p class="text-[11px] text-slate-400 truncate">Quản lý minh bạch NT1–NT6</p>
+          </div>
+        </div>
+        <button type="button" onclick="toggleMobileSidebar(false)" class="lg:hidden text-slate-400 hover:text-white p-1">✕</button>
+      </div>
+
+      <!-- Child Profile Switcher + Add Child (1:n:m) -->
+      <div class="p-4 border-b border-slate-800 space-y-2">
+        <div class="flex items-center justify-between">
+          <label for="child-select" class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Hồ sơ đang quản lý</label>
+          <button type="button" onclick="openAddChildModal()" class="text-[11px] font-semibold text-teal-400 hover:text-teal-300">+ Thêm trẻ</button>
+        </div>
+        <select id="child-select" onchange="onChildChange()"
+                class="w-full bg-slate-800 border border-slate-700 text-white rounded-xl px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+        <div class="flex items-center justify-between text-[11px] text-slate-400 pt-0.5">
+          <span>Chính sách <strong id="policy-ver-badge" class="text-indigo-300">v-</strong></span>
+          <span id="sidebar-ws-badge" class="inline-flex items-center gap-1 text-slate-400">
+            <span class="w-2 h-2 rounded-full bg-slate-500"></span> 0 WS online
+          </span>
         </div>
       </div>
 
-      <!-- Navigation Tabs (Always visible on mobile & desktop) -->
-      <nav class="flex flex-wrap gap-2 pb-1">
-        <button data-tab="overview" onclick="switchTab('overview')" class="tab-btn active whitespace-nowrap px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white border border-slate-200 shrink-0">
-          1. Tổng quan & Báo cáo
+      <!-- Primary Navigation (6 Modules) -->
+      <nav class="flex-1 overflow-y-auto py-3 px-2 space-y-1 text-sm">
+        <button data-tab="overview" onclick="switchTab('overview')" class="nav-item active w-full flex items-center gap-3 px-3 py-2.5 rounded-r-xl text-left text-slate-300 hover:bg-slate-800 hover:text-white transition">
+          <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+          <span class="truncate">Tổng quan &amp; Báo cáo</span>
         </button>
-        <button data-tab="schedule" onclick="switchTab('schedule')" class="tab-btn whitespace-nowrap px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white border border-slate-200 shrink-0">
-          2. Hạn mức & Lịch 7×48
+
+        <button data-tab="schedule" onclick="switchTab('schedule')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-r-xl text-left text-slate-300 hover:bg-slate-800 hover:text-white transition">
+          <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2" stroke-linecap="round"/></svg>
+          <span class="truncate">Hạn mức &amp; Lịch 7×48</span>
         </button>
-        <button data-tab="filters" onclick="switchTab('filters')" class="tab-btn whitespace-nowrap px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white border border-slate-200 shrink-0">
-          3. Nhóm danh mục & Lọc (NT4)
+
+        <button data-tab="filters" onclick="switchTab('filters')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-r-xl text-left text-slate-300 hover:bg-slate-800 hover:text-white transition">
+          <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l7 4v5c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V7l7-4z"/></svg>
+          <span class="truncate">Bộ lọc Web/App (NT4)</span>
         </button>
-        <button data-tab="devices" onclick="switchTab('devices')" class="tab-btn whitespace-nowrap px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white border border-slate-200 shrink-0">
-          4. Thiết bị & Lệnh khẩn
+
+        <button data-tab="devices" onclick="switchTab('devices')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-r-xl text-left text-slate-300 hover:bg-slate-800 hover:text-white transition">
+          <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 20h8M12 18v2" stroke-linecap="round"/></svg>
+          <span class="truncate">Thiết bị &amp; Lệnh khẩn</span>
         </button>
-        <button data-tab="requests" onclick="switchTab('requests')" class="tab-btn whitespace-nowrap px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white border border-slate-200 shrink-0">
-          5. Yêu cầu (NT3) & Audit (NT5)
-          <span id="pending-req-pill" class="hidden ml-1 bg-amber-500 text-white text-xs px-1.5 py-0.5 rounded-full">0</span>
+
+        <button data-tab="requests" onclick="switchTab('requests')" class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-r-xl text-left text-slate-300 hover:bg-slate-800 hover:text-white transition">
+          <span class="flex items-center gap-3 min-w-0">
+            <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span class="truncate">Yêu cầu &amp; Nhật ký</span>
+          </span>
+          <span id="pending-req-pill" class="hidden bg-amber-500 text-slate-950 text-[11px] font-bold px-2 py-0.5 rounded-full">0</span>
+        </button>
+
+        <button data-tab="network" onclick="switchTab('network')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-r-xl text-left text-slate-300 hover:bg-slate-800 hover:text-white transition">
+          <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="truncate">Mạng &amp; Bảo mật</span>
         </button>
       </nav>
 
-      <!-- ================= TAB 1: OVERVIEW & REPORTS ================= -->
-      <div id="tab-overview" class="tab-panel space-y-4 sm:space-y-5">
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div class="bg-white rounded-xl shadow-sm border p-3.5 sm:p-4">
-            <p class="text-xs text-slate-500">Tổng thời gian (7 ngày)</p>
-            <p id="kpi-duration" class="text-xl sm:text-2xl font-bold text-indigo-700 mt-1">0 phút</p>
+      <!-- Sidebar Footer: Account & Quick Links -->
+      <div class="p-4 border-t border-slate-800 space-y-2.5 text-xs">
+        <div class="flex items-center gap-2.5">
+          <div id="user-avatar" class="w-8 h-8 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 font-bold flex items-center justify-center shrink-0">P</div>
+          <div class="min-w-0">
+            <p id="welcome-title" class="font-semibold text-white truncate">Phụ huynh</p>
+            <p id="welcome-email" class="text-[11px] text-slate-400 truncate"></p>
           </div>
-          <div class="bg-white rounded-xl shadow-sm border p-3.5 sm:p-4">
-            <p class="text-xs text-slate-500">Lượt chặn (7 ngày)</p>
-            <p id="kpi-blocked" class="text-xl sm:text-2xl font-bold text-rose-600 mt-1">0</p>
-          </div>
-          <div class="bg-white rounded-xl shadow-sm border p-3.5 sm:p-4">
-            <p class="text-xs text-slate-500">Yêu cầu chờ duyệt (NT3)</p>
-            <p id="kpi-requests" class="text-xl sm:text-2xl font-bold text-amber-600 mt-1">0</p>
-          </div>
-          <div class="bg-white rounded-xl shadow-sm border p-3.5 sm:p-4">
-            <p class="text-xs text-slate-500">Thiết bị đang ghép</p>
-            <p id="kpi-devices" class="text-xl sm:text-2xl font-bold text-emerald-600 mt-1">0</p>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5 pt-1">
+          <a href="/child-view" class="text-center bg-slate-800 hover:bg-slate-700 text-teal-300 py-1.5 rounded-lg font-medium">Góc trẻ (NT5)</a>
+          <a href="/docs" target="_blank" class="text-center bg-slate-800 hover:bg-slate-700 text-slate-300 py-1.5 rounded-lg font-medium">API Docs</a>
+        </div>
+        <button type="button" onclick="logout()" class="w-full bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 py-1.5 rounded-lg font-medium transition">
+          Đăng xuất phiên làm việc
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT AREA -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Header Bar -->
+      <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <button type="button" onclick="toggleMobileSidebar(true)" class="lg:hidden p-2 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50" aria-label="Mở menu">
+            <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16" stroke-linecap="round"/></svg>
+          </button>
+          <div class="min-w-0">
+            <h1 id="page-title" class="text-base sm:text-lg font-bold text-slate-900 truncate">Tổng quan &amp; Báo cáo sử dụng</h1>
+            <p id="page-subtitle" class="text-xs text-slate-500 truncate">Thống kê minh bạch theo nguyên tắc tối thiểu dữ liệu NT2</p>
           </div>
         </div>
 
-        <div class="bg-white rounded-xl shadow-sm border p-4 sm:p-5">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-            <h3 class="font-bold text-slate-800 text-sm sm:text-base">Thời lượng sử dụng 7 ngày gần nhất (phút)</h3>
-            <div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
-              <button onclick="exportReport('csv')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 sm:py-1.5 rounded-lg text-xs font-medium">
-                Xuất CSV
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="btn-auto-refresh" type="button" onclick="toggleAutoRefresh()"
+                  class="inline-flex items-center gap-1.5 border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 px-3 py-1.5 rounded-xl text-xs font-medium transition">
+            <span id="auto-refresh-dot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span id="auto-refresh-label">Tự cập nhật: Bật (10s)</span>
+          </button>
+          <button type="button" onclick="createPairingCode(true)"
+                  class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-1.5 rounded-xl text-xs font-semibold shadow-xs transition">
+            + Ghép đôi máy trẻ
+          </button>
+          <button type="button" onclick="refreshAll()"
+                  class="border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 px-3 py-1.5 rounded-xl text-xs font-medium transition">
+            Làm mới
+          </button>
+        </div>
+      </header>
+
+      <!-- Workspace Panels -->
+      <main class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-5">
+
+        <!-- ================= PANEL 1: OVERVIEW & REPORTS ================= -->
+        <section id="tab-overview" class="tab-panel space-y-5">
+          <!-- Range Selector + Export Actions -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="inline-flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 self-start">
+              <button type="button" data-days="1" onclick="setReportDays(1)" class="range-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600">Hôm nay</button>
+              <button type="button" data-days="7" onclick="setReportDays(7)" class="range-btn active px-3 py-1.5 rounded-lg text-xs font-medium">7 ngày</button>
+              <button type="button" data-days="30" onclick="setReportDays(30)" class="range-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600">30 ngày</button>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="exportReport('csv')" class="bg-white hover:bg-emerald-50 border border-emerald-200 text-emerald-700 px-3 py-1.5 rounded-xl text-xs font-semibold">
+                Xuất báo cáo CSV
               </button>
-              <button onclick="exportReport('pdf')" class="bg-sky-600 hover:bg-sky-700 text-white px-3 py-2 sm:py-1.5 rounded-lg text-xs font-medium">
-                Xuất PDF
+              <button type="button" onclick="exportReport('pdf')" class="bg-white hover:bg-sky-50 border border-sky-200 text-sky-700 px-3 py-1.5 rounded-xl text-xs font-semibold">
+                Xuất báo cáo PDF
               </button>
-              <button onclick="purgeAllData()" class="col-span-2 bg-rose-600 hover:bg-rose-700 text-white px-3 py-2 sm:py-1.5 rounded-lg text-xs font-medium">
+              <button type="button" onclick="purgeAllData()" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-xl text-xs font-semibold">
                 Xóa toàn bộ dữ liệu của con tôi
               </button>
             </div>
           </div>
-          <div class="h-56 sm:h-64">
-            <canvas id="usage-chart"></canvas>
-          </div>
-        </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div class="bg-white rounded-xl shadow-sm border p-4 sm:p-5">
-            <h3 class="font-bold mb-3 text-sm sm:text-base">Top 10 Ứng dụng (NT2 — chỉ tên file .exe)</h3>
-            <div id="top-apps-list" class="space-y-2 text-sm"></div>
+          <!-- KPI Cards -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+              <p class="text-xs font-medium text-slate-500">Tổng thời gian (<span id="kpi-days-lbl">7 ngày</span>)</p>
+              <p id="kpi-duration" class="text-2xl font-bold text-indigo-700 mt-1.5">0 phút</p>
+              <p id="kpi-quota-sub" class="text-[11px] text-slate-400 mt-1">Hạn mức ngày thường: —</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+              <p class="text-xs font-medium text-slate-500">Lượt chặn DNS &amp; App</p>
+              <p id="kpi-blocked" class="text-2xl font-bold text-rose-600 mt-1.5">0</p>
+              <p class="text-[11px] text-slate-400 mt-1">Mọi lượt chặn đều bật lý do NT4</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+              <p class="text-xs font-medium text-slate-500">Yêu cầu chờ duyệt (NT3)</p>
+              <p id="kpi-requests" class="text-2xl font-bold text-amber-600 mt-1.5">0</p>
+              <button type="button" onclick="switchTab('requests')" class="text-[11px] text-indigo-600 hover:underline mt-1">Xem &amp; phản hồi &rarr;</button>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+              <p class="text-xs font-medium text-slate-500">Thiết bị &amp; WebSocket</p>
+              <p id="kpi-devices" class="text-2xl font-bold text-emerald-600 mt-1.5">0 / 0</p>
+              <p id="kpi-ws-sub" class="text-[11px] text-slate-400 mt-1">Đang trực tuyến qua WSS</p>
+            </div>
           </div>
-          <div class="bg-white rounded-xl shadow-sm border p-4 sm:p-5">
-            <h3 class="font-bold mb-3 text-sm sm:text-base">Top 10 Tên miền (NT2 — không lưu full URL)</h3>
-            <div id="top-domains-list" class="space-y-2 text-sm"></div>
-          </div>
-        </div>
-      </div>
 
-      <!-- ================= TAB 2: QUOTA & 7x48 SCHEDULE ================= -->
-      <div id="tab-schedule" class="tab-panel hidden space-y-4 sm:space-y-5">
-        <div class="bg-white rounded-xl shadow-sm border p-4 sm:p-5 space-y-4">
-          <h3 class="font-bold text-slate-800">Hạn mức thời gian & Bảo vệ tìm kiếm</h3>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 text-sm">
-            <div>
-              <label class="block font-medium mb-1">Quota ngày thường (phút)</label>
-              <input id="inp-weekday-quota" type="number" min="0" max="1440" class="w-full border rounded-lg px-3 py-2" />
+          <!-- Today Quota Progress Banner -->
+          <div id="today-quota-card" class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-800">Tiến độ hạn mức sử dụng hôm nay</h3>
+                <p id="today-quota-desc" class="text-xs text-slate-500">Đang đồng bộ nhịp tim từ máy tính của trẻ...</p>
+              </div>
+              <span id="today-quota-pct" class="text-xs font-bold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700">0%</span>
             </div>
-            <div>
-              <label class="block font-medium mb-1">Quota cuối tuần (phút)</label>
-              <input id="inp-weekend-quota" type="number" min="0" max="1440" class="w-full border rounded-lg px-3 py-2" />
-            </div>
-            <div>
-              <label class="block font-medium mb-1">Ân hạn lưu bài (giây)</label>
-              <input id="inp-grace-sec" type="number" min="0" max="300" class="w-full border rounded-lg px-3 py-2" />
+            <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+              <div id="today-quota-bar" class="h-full bg-indigo-600 rounded-full transition-all duration-300" style="width: 0%"></div>
             </div>
           </div>
-          <div class="flex flex-col sm:flex-row flex-wrap gap-3 sm:gap-6 text-sm pt-1">
-            <label class="inline-flex items-center gap-2 cursor-pointer">
-              <input id="chk-safesearch" type="checkbox" class="w-4 h-4 accent-indigo-600 shrink-0" />
-              <span>Cưỡng chế SafeSearch (Google, Bing, DuckDuckGo)</span>
-            </label>
-            <label class="inline-flex items-center gap-2 cursor-pointer">
-              <input id="chk-doh" type="checkbox" class="w-4 h-4 accent-indigo-600 shrink-0" />
-              <span>Chặn DNS-over-HTTPS (DoH) & trả NXDOMAIN cho canary</span>
-            </label>
-          </div>
-        </div>
 
-        <div class="bg-white rounded-xl shadow-sm border p-4 sm:p-5 space-y-3">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <h3 class="font-bold text-slate-800">Ma trận lịch tuần 7×48 (mỗi ô = 30 phút)</h3>
-              <p class="text-xs text-slate-500">Chạm hoặc kéo qua các ô để bật/tắt. <span class="inline-block w-3 h-3 bg-emerald-400 rounded align-middle"></span> Cho phép · <span class="inline-block w-3 h-3 bg-slate-200 rounded align-middle"></span> Khóa</p>
+          <!-- Charts Row: Bar Chart + Event Distribution Donut -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="font-bold text-slate-800 text-sm">Thời lượng sử dụng &amp; Lượt bị chặn theo ngày</h3>
+                <span class="text-[11px] text-slate-400">Đơn vị: phút / lượt</span>
+              </div>
+              <div class="h-64"><canvas id="usage-chart"></canvas></div>
             </div>
-            <div class="grid grid-cols-3 sm:flex gap-1.5 text-xs">
-              <button type="button" onclick="applyPresetSchedule('study')" class="bg-slate-100 hover:bg-slate-200 px-2.5 py-2 sm:py-1.5 rounded-lg">07:00–21:00</button>
-              <button type="button" onclick="applyPresetSchedule('evening')" class="bg-slate-100 hover:bg-slate-200 px-2.5 py-2 sm:py-1.5 rounded-lg">18:00–21:00</button>
-              <button type="button" onclick="applyPresetSchedule('all')" class="bg-slate-100 hover:bg-slate-200 px-2.5 py-2 sm:py-1.5 rounded-lg">Mở cả ngày</button>
+
+            <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col">
+              <h3 class="font-bold text-slate-800 text-sm mb-1">Phân bổ sự kiện NT2 gần đây</h3>
+              <p class="text-[11px] text-slate-400 mb-3">Dựa trên các sự kiện siêu dữ liệu mới nhất</p>
+              <div class="flex-1 min-h-[210px] flex items-center justify-center">
+                <canvas id="event-donut-chart"></canvas>
+              </div>
             </div>
           </div>
-          <div class="overflow-x-auto border rounded-lg p-2 bg-white">
-            <table id="schedule-grid" class="border-collapse text-[10px]"></table>
+
+          <!-- Top 10 Apps & Top 10 Domains -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+              <h3 class="font-bold text-slate-800 text-sm mb-1">Top 10 Ứng dụng sử dụng nhiều nhất</h3>
+              <p class="text-[11px] text-slate-400 mb-3">Tuân thủ NT2: chỉ ghi nhận tên tệp thực thi (<code>.exe</code>), không lưu tiêu đề cửa sổ.</p>
+              <div id="top-apps-list" class="space-y-2.5 text-sm"></div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+              <h3 class="font-bold text-slate-800 text-sm mb-1">Top 10 Tên miền truy cập nhiều nhất</h3>
+              <p class="text-[11px] text-slate-400 mb-3">Tuân thủ NT2: chỉ lưu tên miền gốc, không lưu đường dẫn URL hay từ khóa tìm kiếm.</p>
+              <div id="top-domains-list" class="space-y-2.5 text-sm"></div>
+            </div>
           </div>
-          <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 pt-2">
-            <input id="inp-change-note" type="text" placeholder="Ghi chú lý do thay đổi (hiện trong Nhật ký minh bạch NT5)..."
-                   class="w-full sm:flex-1 border rounded-lg px-3 py-2.5 sm:py-2 text-sm" />
-            <button onclick="savePolicy()" class="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-5 py-2.5 sm:py-2 rounded-lg text-sm">
-              Lưu & Ký Policy (HMAC-SHA256)
+        </section>
+
+        <!-- ================= PANEL 2: QUOTA, OFFLINE POLICY & 7x48 SCHEDULE ================= -->
+        <section id="tab-schedule" class="tab-panel hidden space-y-5">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <!-- Screen-time & Idle Settings -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+              <div>
+                <h3 class="font-bold text-slate-800 text-sm">Hạn mức thời gian &amp; Bộ đếm đơn điệu (F1 &amp; M6)</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Agent dùng <code>time.monotonic()</code> chống chỉnh đồng hồ Windows và ngừng đếm khi khóa máy hoặc không thao tác.</p>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Hạn mức ngày thường (phút)</label>
+                  <input id="inp-weekday-quota" type="number" min="0" max="1440" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Hạn mức cuối tuần (phút)</label>
+                  <input id="inp-weekend-quota" type="number" min="0" max="1440" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Thời gian ân hạn lưu bài (giây)</label>
+                  <input id="inp-grace-sec" type="number" min="0" max="300" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Ngừng đếm khi rảnh sau (giây)</label>
+                  <input id="inp-idle-sec" type="number" min="60" max="1800" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Mốc cảnh báo trước khi hết giờ (phút, ngăn cách dấu phẩy)</label>
+                <input id="inp-warnings" type="text" placeholder="10, 5, 1" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-mono" />
+              </div>
+            </div>
+
+            <!-- DNS Protection & Offline Expiry Policy -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+              <div>
+                <h3 class="font-bold text-slate-800 text-sm">Bảo vệ tầng DNS &amp; Chính sách hết hạn ngoại tuyến</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Quyết định hành vi của Agent khi máy trẻ mất kết nối máy chủ dài ngày (M5).</p>
+              </div>
+              <div class="space-y-2.5 text-sm">
+                <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                  <input id="chk-safesearch" type="checkbox" class="mt-0.5 w-4 h-4 accent-indigo-600 shrink-0" />
+                  <span>
+                    <strong class="block text-xs text-slate-800">Cưỡng chế SafeSearch (Google, Bing, DuckDuckGo)</strong>
+                    <span class="text-[11px] text-slate-500">Ánh xạ bản ghi CNAME/A/AAAA sang máy chủ tìm kiếm an toàn.</span>
+                  </span>
+                </label>
+                <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                  <input id="chk-doh" type="checkbox" class="mt-0.5 w-4 h-4 accent-indigo-600 shrink-0" />
+                  <span>
+                    <strong class="block text-xs text-slate-800">Chặn DNS-over-HTTPS (DoH) &amp; trả NXDOMAIN cho Canary</strong>
+                    <span class="text-[11px] text-slate-500">Chặn 5 điểm cuối DoH và vô hiệu hóa DoH tự động của Firefox/Edge.</span>
+                  </span>
+                </label>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 text-sm">
+                <div class="sm:col-span-4">
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Hết hạn offline (ngày)</label>
+                  <input id="inp-offline-days" type="number" min="1" max="30" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+                </div>
+                <div class="sm:col-span-8">
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Chế độ sau khi hết hạn offline</label>
+                  <select id="sel-offline-mode" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+                    <option value="fail_open_with_education_only">Mở giáo dục &amp; giữ chặn mạng XH (Khuyên dùng)</option>
+                    <option value="fail_closed">Fail-closed (Khóa toàn bộ khi hết hạn)</option>
+                    <option value="fail_open">Fail-open (Mở toàn bộ khi hết hạn)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Interactive 7x48 Schedule Matrix -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3.5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 class="font-bold text-slate-800 text-sm">Ma trận lịch tuần 7×48 (mỗi ô = 30 phút)</h3>
+                <p class="text-xs text-slate-500 mt-0.5">
+                  Nhấn hoặc kéo qua các ô để bật/tắt khung giờ cho phép.
+                  <span class="inline-block w-3 h-3 bg-emerald-400 rounded align-middle ml-1"></span> Cho phép ·
+                  <span class="inline-block w-3 h-3 bg-slate-200 rounded align-middle ml-1"></span> Khóa máy
+                </p>
+              </div>
+              <div class="flex flex-wrap gap-1.5 text-xs">
+                <button type="button" onclick="applyPresetSchedule('study')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg font-medium">Mẫu 07:00–21:00</button>
+                <button type="button" onclick="applyPresetSchedule('evening')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg font-medium">Mẫu 18:00–21:00</button>
+                <button type="button" onclick="applyPresetSchedule('all')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg font-medium">Mở cả ngày</button>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto border border-slate-200 rounded-xl p-2.5 bg-white">
+              <table id="schedule-grid" class="border-collapse text-[10px] w-full"></table>
+            </div>
+
+            <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 pt-1">
+              <input id="inp-change-note" type="text" placeholder="Ghi chú lý do thay đổi (hiện công khai trong Nhật ký NT5 cho cả phụ huynh &amp; trẻ)..."
+                     class="w-full sm:flex-1 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm" />
+              <button type="button" onclick="savePolicy()" class="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-5 py-2.5 rounded-xl text-sm shadow-xs">
+                Lưu &amp; Ký Policy (HMAC-SHA256)
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= PANEL 3: FILTERS (6 CATEGORIES, 220+ CATALOG, BLOCK/ALLOW, NT6) ================= -->
+        <section id="tab-filters" class="tab-panel hidden space-y-5">
+          <!-- Sub-tabs inside Filters for clean structure -->
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-fsub="categories" onclick="switchFilterSubtab('categories')" class="subtab-btn active px-3.5 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-white">
+              1. Ngân sách 6 nhóm danh mục
+            </button>
+            <button type="button" data-fsub="catalog" onclick="switchFilterSubtab('catalog')" class="subtab-btn px-3.5 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-700">
+              2. Kho 220+ tên miền an toàn
+            </button>
+            <button type="button" data-fsub="domains" onclick="switchFilterSubtab('domains')" class="subtab-btn px-3.5 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-700">
+              3. Luật Tên miền (Chặn &amp; Ưu tiên mở)
+            </button>
+            <button type="button" data-fsub="apps" onclick="switchFilterSubtab('apps')" class="subtab-btn px-3.5 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-700">
+              4. Luật Ứng dụng (.exe + SHA-256)
             </button>
           </div>
-        </div>
-      </div>
 
-      <!-- ================= TAB 3: CATEGORY BUDGETS, CATALOG & FILTERS (NT4 / NT6) ================= -->
-      <div id="tab-filters" class="tab-panel hidden space-y-4 sm:space-y-5">
-        <!-- Category Time Budgets (6 groups) -->
-        <div class="bg-white rounded-xl shadow-sm border p-4 sm:p-5 space-y-4">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <h3 class="font-bold text-slate-800">Ngân sách thời gian theo 6 nhóm danh mục (<code>category_rules</code>)</h3>
-              <p class="text-xs text-slate-500">Đặt giới hạn phút/ngày hoặc chặn hoàn toàn từng nhóm nội dung kèm lý do minh bạch cho trẻ (NT4).</p>
+          <!-- Subtab 1: 6 Category Budgets -->
+          <div id="fsub-categories" class="fsub-panel bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 class="font-bold text-slate-800 text-sm">Ngân sách thời gian theo 6 nhóm danh mục (<code>category_rules</code>)</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Đặt hạn mức phút/ngày hoặc chặn hoàn toàn từng nhóm kèm lý do hiển thị cho trẻ (NT4).</p>
+              </div>
+              <button type="button" onclick="saveCategoryRules()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-4 py-2 rounded-xl text-xs shrink-0">
+                Lưu 6 nhóm danh mục (HMAC)
+              </button>
             </div>
-            <button type="button" onclick="saveCategoryRules()" class="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-4 py-2 rounded-lg text-xs sm:text-sm shrink-0">
-              Lưu 6 nhóm danh mục (HMAC)
+            <div id="category-rules-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+          </div>
+
+          <!-- Subtab 2: 220+ Safe Domain Catalog -->
+          <div id="fsub-catalog" class="fsub-panel hidden bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3.5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 class="font-bold text-slate-800 text-sm">Tra cứu nhanh kho 220+ tên miền phân loại an toàn</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Chặn nhanh hoặc đưa vào danh sách ưu tiên mở chỉ với 1 chạm (<code>/api/v1/policy/domains/catalog</code>).</p>
+              </div>
+              <span id="catalog-count-badge" class="text-xs bg-indigo-50 text-indigo-700 font-semibold px-3 py-1 rounded-full self-start">Đang tải...</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 text-sm">
+              <input id="catalog-search-input" type="search" oninput="renderDomainCatalog()"
+                     placeholder="Tìm nhanh tên miền (VD: tiktok, roblox, youtube, olm, wikipedia)..."
+                     class="sm:col-span-5 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <select id="catalog-category-filter" onchange="renderDomainCatalog()"
+                      class="sm:col-span-3 border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+                <option value="">Tất cả 6 nhóm</option>
+                <option value="education">Giáo dục (education)</option>
+                <option value="entertainment">Giải trí (entertainment)</option>
+                <option value="gaming">Trò chơi (gaming)</option>
+                <option value="social_media">Mạng xã hội (social_media)</option>
+                <option value="age_inappropriate">Không phù hợp (RFC 2606)</option>
+                <option value="uncategorized">Chưa phân loại / DoH</option>
+              </select>
+              <input id="catalog-quick-reason" type="text"
+                     placeholder="Lý do NT4 tùy chọn khi bấm Chặn nhanh..."
+                     class="sm:col-span-4 border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            </div>
+
+            <div id="domain-catalog-list" class="max-h-96 overflow-y-auto divide-y border border-slate-200 rounded-xl bg-slate-50/40"></div>
+          </div>
+
+          <!-- Subtab 3: Blocked & Allowed Domains -->
+          <div id="fsub-domains" class="fsub-panel hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="font-bold text-rose-700 text-sm">Tên miền bị chặn (kèm mọi subdomain)</h3>
+                <span id="blocked-domains-count" class="text-xs font-semibold bg-rose-50 text-rose-700 px-2.5 py-0.5 rounded-full">0</span>
+              </div>
+              <form onsubmit="addRule(event, 'blocked_domain')" class="space-y-2 text-sm">
+                <input id="new-domain-target" type="text" placeholder="VD: tiktok.com (chỉ tên miền gốc, không dán full URL)" required
+                       class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+                <input id="new-domain-reason" type="text" placeholder="Lý do chặn bắt buộc (NT4) - VD: Chưa phù hợp độ tuổi 6-11" required minlength="3"
+                       class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+                <button type="submit" class="bg-rose-600 hover:bg-rose-700 text-white px-4 py-2 rounded-xl text-xs font-semibold">
+                  + Thêm luật chặn tên miền
+                </button>
+              </form>
+              <div id="blocked-domains-list" class="divide-y text-sm pt-2"></div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="font-bold text-emerald-700 text-sm">Tên miền ưu tiên mở (<code>allowed_domains</code>)</h3>
+                <span id="allowed-domains-count" class="text-xs font-semibold bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full">0</span>
+              </div>
+              <form onsubmit="addRule(event, 'allowed_domain')" class="space-y-2 text-sm">
+                <input id="new-allow-domain-target" type="text" placeholder="VD: khanacademy.org, scratch.mit.edu" required
+                       class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+                <input id="new-allow-domain-reason" type="text" placeholder="Lý do cho phép (NT4) - VD: Trang học tập của trường" required minlength="3"
+                       class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+                <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-xs font-semibold">
+                  + Thêm tên miền ưu tiên mở
+                </button>
+              </form>
+              <div id="allowed-domains-list" class="divide-y text-sm pt-2"></div>
+            </div>
+          </div>
+
+          <!-- Subtab 4: Blocked & Allowed Apps -->
+          <div id="fsub-apps" class="fsub-panel hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="font-bold text-rose-700 text-sm">Ứng dụng bị chặn (<code>.exe</code> + SHA-256)</h3>
+                <span id="blocked-apps-count" class="text-xs font-semibold bg-rose-50 text-rose-700 px-2.5 py-0.5 rounded-full">0</span>
+              </div>
+              <form onsubmit="addRule(event, 'blocked_app')" class="space-y-2 text-sm">
+                <input id="new-app-target" type="text" placeholder="VD: steam.exe" required
+                       class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+                <input id="new-app-sha256" type="text" placeholder="SHA-256 (tùy chọn, 64 ký tự hex để chống đổi tên file .exe)"
+                       class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono" />
+                <input id="new-app-reason" type="text" placeholder="Lý do chặn bắt buộc (NT4) - VD: Chỉ chơi trò chơi vào cuối tuần" required minlength="3"
+                       class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+                <button type="submit" class="bg-rose-600 hover:bg-rose-700 text-white px-4 py-2 rounded-xl text-xs font-semibold">
+                  + Thêm luật chặn ứng dụng
+                </button>
+              </form>
+              <div id="blocked-apps-list" class="divide-y text-sm pt-2"></div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="font-bold text-emerald-700 text-sm">Ứng dụng cho phép (<code>allowed_apps</code>)</h3>
+                <span id="allowed-apps-count" class="text-xs font-semibold bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full">0</span>
+              </div>
+              <form onsubmit="addRule(event, 'allowed_app')" class="space-y-2 text-sm">
+                <input id="new-allow-app-target" type="text" placeholder="VD: chrome.exe, winword.exe" required
+                       class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+                <input id="new-allow-app-reason" type="text" placeholder="Lý do cho phép (NT4) - VD: Phần mềm học tập hằng ngày" required minlength="3"
+                       class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+                <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-xs font-semibold">
+                  + Thêm ứng dụng cho phép
+                </button>
+              </form>
+              <div id="allowed-apps-list" class="divide-y text-sm pt-2"></div>
+            </div>
+          </div>
+
+          <!-- NT6 Emergency Whitelist Banner (Always visible at bottom of Tab 3) -->
+          <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-sm">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-md bg-amber-200 text-amber-900 font-bold text-xs">NT6</span>
+              <h3 class="font-bold text-amber-900 text-sm">Danh sách miễn chặn vĩnh viễn — An toàn ưu tiên tuyệt đối</h3>
+            </div>
+            <p class="text-xs text-amber-800 mt-1">Tổng đài quốc gia bảo vệ trẻ em <strong>111</strong>, cứu hộ <strong>113 / 114 / 115</strong> và các tên miền giáo dục sau được khóa cứng ở cả Server lẫn DNS Proxy:</p>
+            <div id="nt6-whitelist-badges" class="flex flex-wrap gap-1.5 mt-2.5"></div>
+          </div>
+        </section>
+
+        <!-- ================= PANEL 4: DEVICES, PAIRING & REAL-TIME WSS COMMANDS ================= -->
+        <section id="tab-devices" class="tab-panel hidden space-y-5">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="font-bold text-slate-800 text-sm">Ghép đôi máy tính Windows mới của trẻ (Nghị định 13/2023)</h3>
+              <p class="text-xs text-slate-500 mt-0.5">Mã 8 ký tự có hiệu lực 10 phút, dùng 1 lần — đóng vai trò xác nhận sự đồng ý của cha mẹ và kèm sẵn mã ghim chứng chỉ TLS.</p>
+            </div>
+            <button type="button" onclick="createPairingCode(true)" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 py-2.5 rounded-xl text-xs sm:text-sm shrink-0">
+              + Tạo mã ghép đôi 8 ký tự
             </button>
           </div>
-          <div id="category-rules-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
-        </div>
 
-        <!-- Quick Domain Catalog Search (220+ domains) -->
-        <div class="bg-white rounded-xl shadow-sm border p-4 sm:p-5 space-y-3">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <h3 class="font-bold text-slate-800">Tra cứu nhanh kho 220+ tên miền phân loại an toàn</h3>
-              <p class="text-xs text-slate-500">Chọn lọc nhanh từ cơ sở dữ liệu phân loại (<code>/api/v1/policy/domains/catalog</code>) để chặn hoặc cho phép ngay.</p>
+          <!-- Devices List -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="font-bold text-slate-800 text-sm">Thiết bị đã ghép đôi &amp; Điều khiển khẩn (&lt; 5 giây qua WebSocket)</h3>
+              <span class="text-xs text-slate-400">Khi bấm Thu hồi, Agent tự động trả DNS Wi-Fi về DHCP</span>
             </div>
-            <span id="catalog-count-badge" class="self-start sm:self-auto text-xs bg-indigo-50 text-indigo-700 font-semibold px-2.5 py-1 rounded-full">Đang tải...</span>
+            <div id="devices-list" class="space-y-3"></div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 text-sm">
-            <input id="catalog-search-input" type="search" oninput="renderDomainCatalog()"
-                   placeholder="Tìm nhanh tên miền (VD: youtube, roblox, olm, wikipedia)..."
-                   class="sm:col-span-5 border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-            <select id="catalog-category-filter" onchange="renderDomainCatalog()"
-                    class="sm:col-span-3 border border-slate-300 rounded-lg px-3 py-2 bg-white">
-              <option value="">Tất cả 6 nhóm</option>
-              <option value="education">Giáo dục (education)</option>
-              <option value="entertainment">Giải trí (entertainment)</option>
-              <option value="gaming">Trò chơi (gaming)</option>
-              <option value="social_media">Mạng xã hội (social_media)</option>
-              <option value="age_inappropriate">Không phù hợp lứa tuổi</option>
-              <option value="uncategorized">Chưa phân loại / DoH</option>
-            </select>
-            <input id="catalog-quick-reason" type="text"
-                   placeholder="Lý do NT4 mặc định khi bấm Chặn nhanh (tùy chọn)..."
-                   class="sm:col-span-4 border border-slate-300 rounded-lg px-3 py-2" />
+          <!-- Command Delivery & ACK History Table -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="font-bold text-slate-800 text-sm">Lịch sử lệnh khẩn &amp; Xác nhận thực thi (WebSocket ACK)</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Theo dõi từng lệnh từ lúc phát trên Dashboard, thời điểm đẩy qua WebSocket cho tới lúc Agent phản hồi ACK.</p>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr class="border-b bg-slate-50 text-slate-600">
+                    <th class="py-2.5 px-3">Thời điểm gửi</th>
+                    <th class="py-2.5 px-3">Thiết bị</th>
+                    <th class="py-2.5 px-3">Lệnh</th>
+                    <th class="py-2.5 px-3">Người phát</th>
+                    <th class="py-2.5 px-3">Trạng thái truyền &amp; ACK</th>
+                  </tr>
+                </thead>
+                <tbody id="command-history-body" class="divide-y"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= PANEL 5: CHILD REQUESTS (NT3), LIVE NT2 EVENTS & AUDIT (NT5) ================= -->
+        <section id="tab-requests" class="tab-panel hidden space-y-5">
+          <!-- NT3 Child Requests -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+            <div>
+              <h3 class="font-bold text-slate-800 text-sm">Yêu cầu từ trẻ — "Xin thêm giờ" &amp; "Báo trang bị chặn nhầm" (NT3)</h3>
+              <p class="text-xs text-slate-500 mt-0.5">Khi duyệt yêu cầu xin thêm giờ, Server tự đẩy lệnh cộng giờ qua WebSocket xuống máy trẻ trong vài giây.</p>
+            </div>
+            <div id="requests-list" class="space-y-3"></div>
           </div>
 
-          <div id="domain-catalog-list" class="max-h-72 overflow-y-auto divide-y border rounded-xl bg-slate-50/50"></div>
+          <!-- Live NT2 Minimal Telemetry Feed -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 class="font-bold text-slate-800 text-sm">Luồng sự kiện gần đây (Kiểm chứng tối thiểu dữ liệu NT2)</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Chỉ lưu đúng 7 trường siêu dữ liệu (tên miền gốc / tên file <code>.exe</code>), tuyệt đối không lưu Full URL.</p>
+              </div>
+              <select id="events-type-filter" onchange="renderRecentEvents()" class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs bg-white self-start">
+                <option value="">Tất cả loại sự kiện</option>
+                <option value="blocked_domain">blocked_domain (Chặn web)</option>
+                <option value="domain_query">domain_query (Truy vấn DNS)</option>
+                <option value="blocked_app">blocked_app (Chặn ứng dụng)</option>
+                <option value="app_start">app_start (Mở ứng dụng)</option>
+                <option value="app_stop">app_stop (Đóng ứng dụng)</option>
+                <option value="override_granted">override_granted (Cộng giờ)</option>
+                <option value="locked">locked (Khóa máy)</option>
+              </select>
+            </div>
+            <div class="overflow-x-auto max-h-80 overflow-y-auto border border-slate-100 rounded-xl">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead class="sticky top-0 bg-slate-50 border-b text-slate-600">
+                  <tr>
+                    <th class="py-2 px-3">Thời gian</th>
+                    <th class="py-2 px-3">Loại sự kiện</th>
+                    <th class="py-2 px-3">Đối tượng (NT2 Subject)</th>
+                    <th class="py-2 px-3">Thời lượng</th>
+                    <th class="py-2 px-3">Policy</th>
+                  </tr>
+                </thead>
+                <tbody id="recent-events-body" class="divide-y"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- NT5 Transparent Audit Logs with Filter -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 class="font-bold text-slate-800 text-sm">Nhật ký kiểm toán minh bạch (NT5)</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Trẻ cũng xem được đúng nhật ký thay đổi này ở chế độ chỉ đọc trên <code>/child-view</code>.</p>
+              </div>
+              <div class="flex gap-2">
+                <select id="audit-action-filter" onchange="renderFilteredAudits()" class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs bg-white">
+                  <option value="">Mọi hành động</option>
+                  <option value="POLICY">Thay đổi chính sách (POLICY_*)</option>
+                  <option value="COMMAND">Lệnh khẩn (COMMAND_*)</option>
+                  <option value="CLOCK_SKEW">Cảnh báo chỉnh đồng hồ (M6)</option>
+                  <option value="NT1">Cảnh báo ẩn Tray UI (NT1)</option>
+                  <option value="DEVICE">Ghép đôi / Thu hồi thiết bị</option>
+                  <option value="REQUEST">Duyệt yêu cầu trẻ (NT3)</option>
+                </select>
+              </div>
+            </div>
+            <div id="audit-cards-mobile" class="md:hidden space-y-2.5"></div>
+            <div class="hidden md:block overflow-x-auto max-h-96 overflow-y-auto border border-slate-100 rounded-xl">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead class="sticky top-0 bg-slate-50 border-b text-slate-600">
+                  <tr>
+                    <th class="py-2 px-3">Thời gian</th>
+                    <th class="py-2 px-3">Người thực hiện</th>
+                    <th class="py-2 px-3">Hành động</th>
+                    <th class="py-2 px-3">IP</th>
+                    <th class="py-2 px-3">Chi tiết thay đổi</th>
+                  </tr>
+                </thead>
+                <tbody id="audit-table-body" class="divide-y"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= PANEL 6: NETWORK & SECURITY MONITOR (COMPUTER NETWORKS CONSOLE) ================= -->
+        <section id="tab-network" class="tab-panel hidden space-y-5">
+          <!-- 4 Live Network/Security Status Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+              <p class="text-xs font-medium text-slate-500">Kênh truyền máy chủ</p>
+              <p id="net-tls-badge" class="text-lg font-bold text-emerald-700 mt-1.5">—</p>
+              <p class="text-[11px] text-slate-400 mt-1">TLS 1.2+ kèm Certificate Pinning</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+              <p class="text-xs font-medium text-slate-500">Phiên WebSocket trực tuyến</p>
+              <p id="net-ws-count" class="text-lg font-bold text-indigo-700 mt-1.5">0 / 0</p>
+              <p class="text-[11px] text-slate-400 mt-1">Kênh lệnh khẩn song công &lt; 5s</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+              <p class="text-xs font-medium text-slate-500">Cảnh báo chỉnh đồng hồ (7 ngày)</p>
+              <p id="net-clock-skew" class="text-lg font-bold text-slate-800 mt-1.5">0</p>
+              <p class="text-[11px] text-slate-400 mt-1">Ngưỡng phát hiện M6: lệch &gt; 120s</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+              <p class="text-xs font-medium text-slate-500">Cảnh báo ẩn Tray UI (7 ngày)</p>
+              <p id="net-nt1-alerts" class="text-lg font-bold text-slate-800 mt-1.5">0</p>
+              <p class="text-[11px] text-slate-400 mt-1">Tự tạm dừng nếu mất Tray &gt; 30s (NT1)</p>
+            </div>
+          </div>
+
+          <!-- Cryptographic Integrity & Certificate Pinning Inspector -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3.5">
+              <h3 class="font-bold text-slate-800 text-sm">Toàn vẹn Chính sách (HMAC-SHA256) &amp; TLS Pin</h3>
+              <div class="space-y-3 text-xs">
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                  <div class="flex items-center justify-between mb-1">
+                    <span class="font-semibold text-slate-600">Chữ ký HMAC-SHA256 Policy hiện hành (<span id="net-pol-ver">v-</span>)</span>
+                    <button type="button" onclick="copyTextById('net-hmac-sig')" class="text-indigo-600 hover:underline font-medium">Copy</button>
+                  </div>
+                  <p id="net-hmac-sig" class="font-mono text-[11px] text-slate-800 break-all">—</p>
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                  <div class="flex items-center justify-between mb-1">
+                    <span class="font-semibold text-slate-600">TLS SHA-256 Certificate Pin (máy chủ Lab)</span>
+                    <button type="button" onclick="copyTextById('net-cert-pin')" class="text-indigo-600 hover:underline font-medium">Copy</button>
+                  </div>
+                  <p id="net-cert-pin" class="font-mono text-[11px] text-slate-800 break-all">Chưa tạo chứng chỉ TLS (chạy run_tls_server.py)</p>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                    <p class="text-slate-500">Hết hạn ngoại tuyến (M5)</p>
+                    <p id="net-offline-policy" class="font-semibold text-slate-800 mt-1">—</p>
+                  </div>
+                  <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                    <p class="text-slate-500">Lưu trữ dữ liệu (NĐ 13/2023)</p>
+                    <p id="net-retention" class="font-semibold text-slate-800 mt-1">Tự động xóa sau 90 ngày</p>
+                  </div>
+                </div>
+              </div>
+              <div class="pt-1">
+                <button type="button" onclick="toggleCanonicalJson()" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700">
+                  Xem / Ẩn nội dung Canonical JSON của Policy hiện tại &darr;
+                </button>
+                <pre id="canonical-json-box" class="hidden mt-2 bg-slate-900 text-emerald-300 text-[11px] font-mono p-3.5 rounded-xl overflow-x-auto max-h-64"></pre>
+              </div>
+            </div>
+
+            <!-- Built-in Privacy & Compliance Summary -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+              <h3 class="font-bold text-slate-800 text-sm">Cam kết Minh bạch &amp; Bảo vệ Dữ liệu (NT1–NT6)</h3>
+              <p class="text-xs text-slate-500">Ánh xạ trực tiếp Nghị định 13/2023/NĐ-CP và Luật Trẻ em 2016 vào hệ thống đang chạy:</p>
+              <div class="space-y-2 text-xs">
+                <div class="flex items-start gap-2.5 p-2.5 rounded-xl bg-emerald-50 border border-emerald-100">
+                  <span class="font-bold text-emerald-700 shrink-0">NT1</span>
+                  <span class="text-slate-700">Cấm chế độ ẩn: biểu tượng Tray UI luôn hiện và gửi nhịp tim 10s/lần về Windows Service.</span>
+                </div>
+                <div class="flex items-start gap-2.5 p-2.5 rounded-xl bg-emerald-50 border border-emerald-100">
+                  <span class="font-bold text-emerald-700 shrink-0">NT2</span>
+                  <span class="text-slate-700">Tối thiểu dữ liệu: Server trả mã <code>422</code> nếu phát hiện Full URL, đường dẫn file hay tiêu đề cửa sổ.</span>
+                </div>
+                <div class="flex items-start gap-2.5 p-2.5 rounded-xl bg-sky-50 border border-sky-100">
+                  <span class="font-bold text-sky-700 shrink-0">NT3–4</span>
+                  <span class="text-slate-700">Mọi luật chặn đều bắt buộc ghi lý do; trẻ có nút xin thêm giờ &amp; báo trang bị chặn nhầm.</span>
+                </div>
+                <div class="flex items-start gap-2.5 p-2.5 rounded-xl bg-indigo-50 border border-indigo-100">
+                  <span class="font-bold text-indigo-700 shrink-0">NT5–6</span>
+                  <span class="text-slate-700">Trẻ xem cùng báo cáo &amp; Audit Log tại <code>/child-view</code>; tổng đài <strong>111</strong> và cổng giáo dục mở vĩnh viễn.</span>
+                </div>
+              </div>
+              <div class="pt-2 border-t border-slate-100 flex flex-wrap gap-2 text-xs">
+                <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-medium">Argon2id (64 MiB)</span>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-medium">AES-256-GCM</span>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-medium">Anti-IDOR Query Guard</span>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-medium">CSRF + HttpOnly Cookie</span>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-medium">SQLite WAL</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 1: ADD CHILD PROFILE (1 parent : n children) ================= -->
+  <div id="modal-add-child" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-slate-900 text-base">Thêm hồ sơ trẻ mới</h3>
+          <p class="text-xs text-slate-500">Hỗ trợ mô hình 1 phụ huynh quản lý nhiều trẻ (tự tạo Policy mặc định ký HMAC).</p>
         </div>
-
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <!-- Blocked Domains -->
-          <div class="bg-white rounded-xl shadow-sm border p-4 sm:p-5 space-y-3">
-            <h3 class="font-bold text-slate-800">Danh sách tên miền bị chặn</h3>
-            <form onsubmit="addRule(event, 'domain')" class="space-y-2 text-sm">
-              <input id="new-domain-target" type="text" placeholder="VD: tiktok.com (chỉ tên miền, không dán full URL)" required
-                     class="w-full border rounded-lg px-3 py-2" />
-              <input id="new-domain-reason" type="text" placeholder="Lý do chặn bắt buộc (NT4) - VD: Mạng xã hội chưa phù hợp lứa tuổi" required minlength="3"
-                     class="w-full border rounded-lg px-3 py-2" />
-              <button type="submit" class="w-full sm:w-auto bg-rose-600 hover:bg-rose-700 text-white px-4 py-2 sm:py-1.5 rounded-lg text-xs font-semibold">
-                + Thêm luật chặn tên miền
-              </button>
-            </form>
-            <div id="blocked-domains-list" class="divide-y text-sm pt-2"></div>
-          </div>
-
-          <!-- Blocked Apps -->
-          <div class="bg-white rounded-xl shadow-sm border p-4 sm:p-5 space-y-3">
-            <h3 class="font-bold text-slate-800">Danh sách ứng dụng bị chặn (.exe + SHA-256)</h3>
-            <form onsubmit="addRule(event, 'app')" class="space-y-2 text-sm">
-              <input id="new-app-target" type="text" placeholder="VD: steam.exe" required
-                     class="w-full border rounded-lg px-3 py-2" />
-              <input id="new-app-sha256" type="text" placeholder="SHA-256 (tùy chọn, 64 ký tự hex để chống đổi tên .exe)"
-                     class="w-full border rounded-lg px-3 py-2 text-xs font-mono" />
-              <input id="new-app-reason" type="text" placeholder="Lý do chặn bắt buộc (NT4) - VD: Chỉ chơi cuối tuần" required minlength="3"
-                     class="w-full border rounded-lg px-3 py-2" />
-              <button type="submit" class="w-full sm:w-auto bg-rose-600 hover:bg-rose-700 text-white px-4 py-2 sm:py-1.5 rounded-lg text-xs font-semibold">
-                + Thêm luật chặn ứng dụng
-              </button>
-            </form>
-            <div id="blocked-apps-list" class="divide-y text-sm pt-2"></div>
-          </div>
+        <button type="button" onclick="closeModal('modal-add-child')" class="text-slate-400 hover:text-slate-600 p-1">✕</button>
+      </div>
+      <form id="form-add-child" onsubmit="submitAddChild(event)" class="space-y-3 text-sm">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Tên hiển thị của trẻ *</label>
+          <input id="add-child-name" type="text" required placeholder="VD: Bé An" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
         </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nhóm độ tuổi</label>
+          <select id="add-child-age" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+            <option value="6-11">6–11 tuổi (Tiểu học — Chính sách mặc định an toàn)</option>
+            <option value="12-15">12–15 tuổi (THCS)</option>
+          </select>
+        </div>
+        <div class="pt-2 border-t border-slate-100 space-y-2.5">
+          <p class="text-xs font-semibold text-slate-600">Tạo kèm tài khoản minh bạch cho trẻ (<code>child-view</code>, tùy chọn)</p>
+          <input id="add-child-email" type="email" placeholder="VD: bean@ogk.local" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+          <input id="add-child-password" type="password" minlength="10" placeholder="Mật khẩu tối thiểu 10 ký tự (nếu nhập email)" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-add-child')" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-600">Hủy</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Tạo hồ sơ trẻ</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
-        <!-- NT6 Emergency Whitelist -->
-        <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm">
-          <h3 class="font-bold text-amber-900">Danh sách miễn chặn vĩnh viễn (NT6 — Không thể ghi đè)</h3>
-          <p class="text-xs text-amber-800 mt-1">Tổng đài bảo vệ trẻ em <strong>111</strong>, cứu hộ <strong>113/114/115</strong> và các tên miền giáo dục bên dưới luôn được mở:</p>
-          <div id="nt6-whitelist-badges" class="flex flex-wrap gap-1.5 mt-2"></div>
+  <!-- ================= MODAL 2: PAIRING CODE 8 CHARS (3-STEP WIZARD) ================= -->
+  <div id="modal-pairing" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-xl w-full p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-slate-900 text-base">Mã ghép đôi máy tính của trẻ (Nghị định 13/2023)</h3>
+          <p class="text-xs text-slate-500">Hiệu lực 10 phút · Chỉ dùng đúng 1 lần · Đính kèm sẵn dấu vân tay chứng chỉ TLS.</p>
+        </div>
+        <button type="button" onclick="closeModal('modal-pairing')" class="text-slate-400 hover:text-slate-600 p-1">✕</button>
+      </div>
+
+      <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <p class="text-xs font-medium text-emerald-800">Mã ghép đôi 8 ký tự:</p>
+          <p id="modal-pair-code" class="text-3xl font-mono font-extrabold tracking-widest text-emerald-700 mt-0.5">--------</p>
+        </div>
+        <div class="text-left sm:text-right">
+          <p class="text-[11px] text-emerald-700">Thời gian còn lại</p>
+          <p id="modal-pair-countdown" class="text-lg font-mono font-bold text-emerald-900">10:00</p>
         </div>
       </div>
 
-      <!-- ================= TAB 4: DEVICES & EMERGENCY COMMANDS ================= -->
-      <div id="tab-devices" class="tab-panel hidden space-y-4 sm:space-y-5">
-        <div class="bg-white rounded-xl shadow-sm border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h3 class="font-bold text-slate-800">Ghép đôi máy tính mới của trẻ (Nghị định 13/2023)</h3>
-            <p class="text-xs text-slate-500">Tạo mã 8 ký tự có hiệu lực 10 phút và nhập vào OGK Agent trên máy trẻ.</p>
+      <div class="space-y-3 text-xs">
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-semibold text-slate-700">Bước 1: Mở CMD quyền Administrator trên máy trẻ và dán lệnh ghép đôi</span>
+            <button type="button" onclick="copyTextById('modal-cmd-enroll')" class="text-indigo-600 hover:underline font-semibold">Sao chép lệnh</button>
           </div>
-          <button onclick="createPairingCode()" class="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 py-2.5 sm:py-2 rounded-lg text-sm shrink-0">
-            + Tạo mã ghép đôi 8 ký tự
-          </button>
+          <pre id="modal-cmd-enroll" class="bg-slate-900 text-emerald-300 font-mono text-[11px] p-3 rounded-xl overflow-x-auto whitespace-pre-wrap break-all"></pre>
         </div>
-
-        <div id="pairing-box" class="hidden bg-emerald-50 border border-emerald-300 rounded-xl p-4 flex flex-wrap items-center justify-between gap-2"></div>
-
-        <div class="bg-white rounded-xl shadow-sm border p-4 sm:p-5">
-          <h3 class="font-bold text-slate-800 mb-3">Thiết bị đã ghép đôi & Điều khiển khẩn (&lt; 5 giây qua WebSocket)</h3>
-          <div id="devices-list" class="space-y-3"></div>
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-semibold text-slate-700">Bước 2: Khởi chạy đồng thời Windows Service &amp; Tray UI minh bạch</span>
+            <button type="button" onclick="copyTextById('modal-cmd-run')" class="text-indigo-600 hover:underline font-semibold">Sao chép lệnh</button>
+          </div>
+          <pre id="modal-cmd-run" class="bg-slate-900 text-sky-300 font-mono text-[11px] p-3 rounded-xl overflow-x-auto whitespace-pre-wrap break-all"></pre>
         </div>
       </div>
 
-      <!-- ================= TAB 5: CHILD REQUESTS (NT3) & AUDIT LOGS (NT5) ================= -->
-      <div id="tab-requests" class="tab-panel hidden space-y-4 sm:space-y-5">
-        <div class="bg-white rounded-xl shadow-sm border p-4 sm:p-5">
-          <h3 class="font-bold text-slate-800 mb-3">Yêu cầu từ trẻ — "Xin thêm giờ" & "Báo chặn nhầm" (NT3)</h3>
-          <div id="requests-list" class="space-y-3"></div>
-        </div>
-
-        <div class="bg-white rounded-xl shadow-sm border p-4 sm:p-5">
-          <h3 class="font-bold text-slate-800 mb-1">Nhật ký kiểm toán minh bạch (NT5)</h3>
-          <p class="text-xs text-slate-500 mb-3">Trẻ cũng xem được đúng bảng nhật ký thay đổi này trong tài khoản <code>child-view</code>.</p>
-          <!-- Mobile card list -->
-          <div id="audit-cards-mobile" class="md:hidden space-y-2.5"></div>
-          <!-- Desktop table -->
-          <div class="hidden md:block overflow-x-auto">
-            <table class="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr class="border-b bg-slate-50 text-slate-600">
-                  <th class="py-2 px-3">Thời gian</th>
-                  <th class="py-2 px-3">Người thực hiện</th>
-                  <th class="py-2 px-3">Hành động</th>
-                  <th class="py-2 px-3">IP</th>
-                  <th class="py-2 px-3">Chi tiết thay đổi</th>
-                </tr>
-              </thead>
-              <tbody id="audit-table-body" class="divide-y"></tbody>
-            </table>
-          </div>
-        </div>
+      <div class="flex justify-end pt-1">
+        <button type="button" onclick="closeModal('modal-pairing')" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Đã hiểu</button>
       </div>
-    </section>
-  </main>
-
-  <footer class="text-center text-xs text-slate-400 py-4 px-3">
-    OGK Companion Dashboard (Thành viên 3) — Tuân thủ minh bạch hai chiều NT1–NT6.
-  </footer>
+    </div>
+  </div>
 
   <script src="/static/parent.js"></script>
 </body>

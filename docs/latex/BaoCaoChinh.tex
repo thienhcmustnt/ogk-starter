@@ -1,0 +1,163 @@
+% ============================================================================
+% BÁO CÁO CHÍNH ĐỒ ÁN MÔN MẠNG MÁY TÍNH --- HỆ THỐNG OGK
+% Biên dịch bằng XeLaTeX: xelatex -interaction=nonstopmode BaoCaoChinh.tex
+% ============================================================================
+\documentclass[11pt, a4paper, oneside]{report}
+\usepackage{ogk_report_style}
+
+\begin{document}
+
+% --- TRANG BÌA ---
+\makeogkcover
+  {BÁO CÁO ĐỒ ÁN MÔN HỌC}
+  {XÂY DỰNG ỨNG DỤNG HỖ TRỢ QUẢN LÝ VIỆC SỬ DỤNG MÁY TÍNH CỦA TRẺ EM (HỆ THỐNG OGK)}
+  {Nền tảng: Windows 10/11 (x64) $\cdot$ Công nghệ: Python 3.11+, FastAPI, SQLite WAL, SQLAlchemy, Uvicorn, pywin32/psutil, dnslib}
+
+% --- PHẦN ĐẦU (Đánh số La Mã) ---
+\pagenumbering{roman}
+
+% LỜI CẢM ƠN
+\chapter*{Lời cảm ơn}
+\addcontentsline{toc}{chapter}{Lời cảm ơn}
+Nhóm thực hiện đồ án xin gửi lời cảm ơn chân thành đến Quý Thầy/Cô Khoa Công nghệ Thông tin, Trường Đại học Khoa học Tự nhiên --- Đại học Quốc gia TP. Hồ Chí Minh, đặc biệt là Giảng viên phụ trách môn học \textbf{Mạng máy tính}, đã truyền đạt những kiến thức nền tảng vững chắc về kiến trúc mạng, giao thức tầng ứng dụng, phân giải tên miền DNS, bảo mật kênh truyền TLS và tư duy thiết kế hệ thống phân tán an toàn.
+
+Trong suốt 06 tuần thực hiện đồ án \textbf{OGK --- Công cụ hỗ trợ quản lý sử dụng máy tính của trẻ em}, đề cương môn học với sáu nguyên tắc minh bạch bắt buộc (NT1--NT6) và yêu cầu gắn kết khung pháp lý bảo vệ trẻ em Việt Nam đã giúp nhóm nhận thức sâu sắc rằng một kỹ sư mạng máy tính không chỉ cần viết ra phần mềm chạy đúng, mà còn phải đặt đạo đức nghề nghiệp, quyền riêng tư và lợi ích của người dùng làm kim chỉ nam trong từng quyết định kỹ thuật.
+
+Nhóm cũng xin cảm ơn sự phối hợp nghiêm túc, tinh thần tự chủ và sẵn sàng hỗ trợ nhau gỡ lỗi thực địa giữa cả ba thành viên trong quá trình tích hợp hệ thống. Mặc dù nhóm đã nỗ lực tối đa trong khâu hiện thực, kiểm thử tự động và đo đạc thực nghiệm, báo cáo khó tránh khỏi những thiếu sót nhất định. Nhóm rất mong nhận được những ý kiến đóng góp quý báu của Quý Thầy/Cô để hoàn thiện hệ thống tốt hơn.
+
+\vspace{0.8cm}
+\begin{flushright}
+\textit{TP. Hồ Chí Minh, tháng 12 năm 2026}\\
+\textbf{Nhóm thực hiện đồ án OGK}
+\end{flushright}
+
+\clearpage
+
+% TÓM TẮT (ABSTRACT)
+\chapter*{Tóm tắt}
+\addcontentsline{toc}{chapter}{Tóm tắt}
+Đồ án trình bày quá trình phân tích, thiết kế, hiện thực và kiểm chứng thực nghiệm hệ thống \textbf{OGK} (\textit{Companion Parental Control}) --- ứng dụng hỗ trợ cha mẹ đồng hành quản lý thời gian sử dụng máy tính và lọc nội dung truy cập cho trẻ em độ tuổi 6--11 trên hệ điều hành Windows 10/11 (x64). Khác biệt căn bản của OGK so với các phần mềm giám sát ẩn (spyware/stalkerware) là việc hiện thực cứng \textbf{sáu nguyên tắc minh bạch bắt buộc (NT1--NT6)} và ánh xạ trực tiếp \textbf{Nghị định 13/2023/NĐ-CP}, \textbf{Luật Trẻ em 2016} và \textbf{Luật An ninh mạng 2018} vào mã nguồn: cấm tuyệt đối chế độ ẩn biểu tượng, tối thiểu hóa dữ liệu ở tầng kiểm định (từ chối mã HTTP \code{422} mọi URL đầy đủ/tiêu đề cửa sổ), bảo đảm trẻ có tiếng nói xin thêm giờ/báo chặn nhầm (NT3), giải thích rõ lý do chặn (NT4), minh bạch báo cáo và nhật ký kiểm toán hai chiều (NT5), và khóa cứng vĩnh viễn danh sách khẩn cấp Tổng đài \textbf{111} cùng các cổng giáo dục (NT6).
+
+Về mặt kỹ thuật hệ thống và mạng, OGK vận hành theo kiến trúc Client--Server phân tán gồm ba phân hệ: (1) \textbf{OGK-Server} (FastAPI, SQLite WAL 12 bảng, Argon2id, AES-256-GCM, CSRF, Anti-IDOR, TLS 1.2+ kèm Certificate Pinning, HMAC-SHA256 ký toàn vẹn chính sách, WebSocket đẩy lệnh khẩn $<5$ giây, tác vụ tự xóa dữ liệu $>90$ ngày); (2) \textbf{OGK-Agent Service} chạy dưới quyền \code{LocalSystem} (DNS Proxy dual-stack IPv4/IPv6 tại \code{127.0.0.1:53} \& \code{[::1]:53} hỗ trợ chặn subdomain, SafeSearch và đối phó DoH; App Controller đối chiếu \code{SHA-256} tệp \code{.exe}; Time Tracker sử dụng \code{time.monotonic()} chống chỉnh đồng hồ kết hợp lịch $7\times 48$; LocalStore SQLite khóa ACL \code{ProgramData}); và (3) \textbf{Web Dashboard} tương thích điện thoại cùng \textbf{Windows Tray UI} giao tiếp qua Local IPC \code{127.0.0.1:47891}.
+
+Kết quả kiểm chứng cho thấy \textbf{113/113 bài kiểm thử tự động} (\code{pytest}) và \textbf{10/10 kịch bản tích hợp đầu--cuối trực tiếp} đều vượt qua; bộ lọc DNS đạt tỷ lệ chặn \textbf{100\%} trên các nhóm miền bị cấm và \textbf{0 dương tính giả} trên 20 tên miền giáo dục; độ trễ áp dụng chính sách và lệnh khẩn qua WebSocket thấp hơn rất nhiều so với ngưỡng 5 giây. Chi tiết sâu về luồng gói tin DNS, so sánh phương án chặn, phân tích 9 kỹ thuật vượt rào, đo hiệu năng ($\ge 35$ mẫu/phép đo), kiểm thử chịu lỗi và cơ chế đồng bộ thời gian được trình bày trong Phụ lục độc lập \code{BaoCaoKyThuatMang.pdf} (M1--M6).
+
+\vspace{0.4cm}
+\noindent\textbf{Từ khóa:} Mạng máy tính, Kiểm soát truy cập DNS Proxy, Bảo vệ trẻ em trên không gian mạng, Minh bạch hai chiều (NT1--NT6), TLS Certificate Pinning, HMAC-SHA256, Monotonic Clock, Windows Service.
+
+\clearpage
+
+% MỤC LỤC, DANH MỤC HÌNH, BẢNG
+\tableofcontents
+\clearpage
+\listoffigures
+\addcontentsline{toc}{chapter}{Danh mục hình vẽ}
+\vspace{0.5cm}
+\let\oldclearpage\clearpage
+\renewcommand{\clearpage}{}
+\listoftables
+\addcontentsline{toc}{chapter}{Danh mục bảng biểu}
+\let\clearpage\oldclearpage
+\clearpage
+
+% DANH MỤC TỪ VIẾT TẮT
+\chapter*{Danh mục từ viết tắt}
+\addcontentsline{toc}{chapter}{Danh mục từ viết tắt}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{} L{2.8cm} L{5.4cm} Y @{}}
+\toprule
+\rowcolor{ogkTintBlue}
+\textbf{Từ viết tắt} & \textbf{Tiếng Anh} & \textbf{Diễn giải tiếng Việt / Ý nghĩa trong OGK} \\
+\midrule
+ACL & Access Control List & Danh sách kiểm soát quyền truy cập tệp/thư mục Windows (\code{icacls}). \\
+AES-GCM & Advanced Encryption Standard -- Galois/Counter Mode & Thuật toán mã hóa xác thực 256-bit dùng bảo vệ bí mật lưu trữ (\code{hmac\_secret\_enc}). \\
+ASVS & Application Security Verification Standard & Tiêu chuẩn kiểm chứng bảo mật ứng dụng của OWASP. \\
+CSRF & Cross-Site Request Forgery & Tấn công giả mạo yêu cầu liên trang; phòng chống bằng \code{X-CSRF-Token}. \\
+DNS & Domain Name System & Hệ thống phân giải tên miền (cổng UDP/TCP 53). \\
+DoH / DoT & DNS-over-HTTPS / DNS-over-TLS & Giao thức mã hóa truy vấn DNS qua HTTPS (443) hoặc TLS (853). \\
+HMAC & Hash-based Message Authentication Code & Mã xác thực thông điệp dùng băm SHA-256 đảm bảo toàn vẹn chính sách. \\
+IDOR & Insecure Direct Object Reference & Lỗ hổng tham chiếu đối tượng trực tiếp không kiểm tra quyền sở hữu. \\
+IPC & Inter-Process Communication & Giao tiếp liên tiến trình (Local HTTP \code{127.0.0.1:47891} giữa Service và Tray UI). \\
+JWT & JSON Web Token & Mã thông báo truy cập ngắn hạn (15 phút) cấp cho thiết bị Agent. \\
+MITM & Man-in-the-Middle & Tấn công xen giữa trên đường truyền mạng. \\
+NT1--NT6 & Nguyên tắc 1 đến 6 & Sáu nguyên tắc minh bạch bắt buộc của đồ án OGK. \\
+NXDOMAIN & Non-Existent Domain & Mã phản hồi DNS (\code{RCODE=3}) báo tên miền không tồn tại (dùng để chặn). \\
+RTO & Recovery Time Objective & Thời gian phục hồi dịch vụ sau sự cố (đo trong M5). \\
+SAN & Subject Alternative Name & Trường mở rộng trong chứng chỉ X.509 cho phép gán nhiều IP LAN/tên miền. \\
+SCM & Service Control Manager & Trình quản lý dịch vụ nền của Windows (cấu hình tự khởi động lại). \\
+STRIDE & Spoofing, Tampering, Repudiation, Info. Disclosure, DoS, Elevation & Mô hình phân loại 6 nhóm mối đe dọa bảo mật. \\
+TLS & Transport Layer Security & Giao thức bảo mật tầng vận chuyển (phiên bản 1.2+). \\
+WAL & Write-Ahead Logging & Chế độ ghi nhật ký trước của SQLite hỗ trợ đọc--ghi đồng thời cao. \\
+WFP & Windows Filtering Platform & Nền tảng lọc gói tin mức nhân của hệ điều hành Windows. \\
+WSS & WebSocket Secure & Kết nối WebSocket song công mã hóa trên nền TLS. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\clearpage
+
+% --- NỘI DUNG CHÍNH (Đánh số Ả Rập) ---
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+\input{chapters/ch1_tongquan}
+\input{chapters/ch2_kientruc}
+\input{chapters/ch3_thietke_hienthuc}
+\input{chapters/ch4_baomat_riengtu}
+\input{chapters/ch5_kiemthu_thucnghiem}
+\input{chapters/ch6_phancong_ketluan}
+
+% --- TÀI LIỆU THAM KHẢO ---
+\begin{thebibliography}{99}
+\addcontentsline{toc}{chapter}{Tài liệu tham khảo}
+
+\bibitem{nd13}
+Chính phủ nước CHXHCN Việt Nam (2023), \textit{Nghị định số 13/2023/NĐ-CP ngày 17/04/2023 về Bảo vệ dữ liệu cá nhân}, Hà Nội.
+
+\bibitem{luattreem}
+Quốc hội nước CHXHCN Việt Nam (2016), \textit{Luật Trẻ em số 102/2016/QH13 ngày 05/04/2016} (Điều 21, Điều 54 về bảo vệ trẻ em trên môi trường mạng và Tổng đài quốc gia 111), Hà Nội.
+
+\bibitem{luatanm}
+Quốc hội nước CHXHCN Việt Nam (2018), \textit{Luật An ninh mạng số 24/2018/QH14 ngày 12/06/2018} (Điều 29 về bảo vệ trẻ em trên không gian mạng), Hà Nội.
+
+\bibitem{rfc1035}
+P. Mockapetris (1987), \textit{RFC 1035: Domain Names --- Implementation and Specification}, IETF.
+
+\bibitem{rfc2104}
+H. Krawczyk, M. Bellare, R. Canetti (1997), \textit{RFC 2104: HMAC: Keyed-Hashing for Message Authentication}, IETF.
+
+\bibitem{rfc2606}
+D. Eastlake, A. Panitz (1999), \textit{RFC 2606: Reserved Top Level DNS Names}, IETF.
+
+\bibitem{rfc6455}
+I. Fette, A. Melnikov (2011), \textit{RFC 6455: The WebSocket Protocol}, IETF.
+
+\bibitem{rfc8446}
+E. Rescorla (2018), \textit{RFC 8446: The Transport Layer Security (TLS) Protocol Version 1.3}, IETF.
+
+\bibitem{rfc8484}
+P. Hoffman, P. McManus (2018), \textit{RFC 8484: DNS Queries over HTTPS (DoH)}, IETF.
+
+\bibitem{rfc9106}
+A. Biryukov, D. Dinu, D. Khovratovich, S. Josefsson (2021), \textit{RFC 9106: Argon2 Memory-Hard Function for Password Hashing and Proof-of-Work Applications}, IETF.
+
+\bibitem{owasp-asvs}
+OWASP Foundation (2021), \textit{OWASP Application Security Verification Standard (ASVS) 4.0.3}, \url{https://owasp.org/www-project-application-security-verification-standard/}.
+
+\bibitem{nist-gcm}
+M. Dworkin (2007), \textit{NIST Special Publication 800-38D: Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC}, National Institute of Standards and Technology.
+
+\bibitem{kurose}
+J. F. Kurose, K. W. Ross (2021), \textit{Computer Networking: A Top-Down Approach}, 8th Edition, Pearson Education.
+
+\bibitem{fastapi}
+S. Ramírez (2025), \textit{FastAPI Framework Documentation}, \url{https://fastapi.tiangolo.com/}.
+
+\bibitem{sqlite-wal}
+SQLite Consortium (2025), \textit{Write-Ahead Logging (WAL) in SQLite}, \url{https://www.sqlite.org/wal.html}.
+
+\end{thebibliography}
+
+\end{document}

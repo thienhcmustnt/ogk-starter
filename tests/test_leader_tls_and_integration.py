@@ -258,3 +258,36 @@ def test_cross_module_agent_service_core_against_real_fastapi_server(client, see
         assert any(d["subject"] == "khanacademy.org" for d in summary["top_domains"])
     finally:
         core.stop()
+
+
+def test_dashboard_console_new_endpoints_and_anti_idor(client, seeded_actors):
+    """Verify new console endpoints (/events, /network-status, /commands/child/{id}/history) + Anti-IDOR."""
+    child1_id = seeded_actors["child1"].id
+    child2_id = seeded_actors["child2"].id
+
+    # Parent 1 logs in and checks all 3 endpoints on own child
+    login_r = client.post(
+        "/api/v1/auth/login",
+        json={"email": seeded_actors["parent1"].email, "password": seeded_actors["parent1_password"]},
+    )
+    assert login_r.status_code == 200
+
+    ev_r = client.get(f"/api/v1/reports/{child1_id}/events?limit=20")
+    assert ev_r.status_code == 200
+    assert isinstance(ev_r.json(), list)
+
+    ns_r = client.get(f"/api/v1/reports/{child1_id}/network-status")
+    assert ns_r.status_code == 200
+    ns = ns_r.json()
+    assert ns["policy_version"] >= 1
+    assert len(ns["policy_signature"]) == 64
+    assert ns["retention_days"] == 90
+
+    ch_r = client.get(f"/api/v1/commands/child/{child1_id}/history?limit=20")
+    assert ch_r.status_code == 200
+    assert isinstance(ch_r.json(), list)
+
+    # Anti-IDOR: Parent 1 MUST be forbidden (403) from reading Child 2 on all 3 new endpoints
+    assert client.get(f"/api/v1/reports/{child2_id}/events").status_code == 403
+    assert client.get(f"/api/v1/reports/{child2_id}/network-status").status_code == 403
+    assert client.get(f"/api/v1/commands/child/{child2_id}/history").status_code == 403

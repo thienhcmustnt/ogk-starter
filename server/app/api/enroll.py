@@ -210,6 +210,7 @@ def list_child_devices(
             last_quota_used_sec=d.last_quota_used_sec,
             tray_visible=d.tray_visible,
             revoked_at=d.revoked_at,
+            ws_connected=ws_manager.is_connected(d.id),
         )
         for d in devices
     ]

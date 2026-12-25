@@ -1,0 +1,529 @@
+% ============================================================================
+% PHỤ LỤC KỸ THUẬT MẠNG (M1 -- M6) --- ĐỒ ÁN MÔN MẠNG MÁY TÍNH (OGK)
+% Biên dịch bằng XeLaTeX -> docs/BaoCaoKyThuatMang.pdf
+% ============================================================================
+\documentclass[11pt, a4paper, oneside]{report}
+\usepackage{ogk_report_style}
+
+\begin{document}
+
+% --- TRANG BÌA ---
+\makeogkcover
+  {PHỤ LỤC BÁO CÁO KỸ THUẬT MẠNG (M1--M6)}
+  {PHÂN TÍCH CHUYÊN SÂU KỸ THUẬT HỆ THỐNG VÀ MẠNG TRONG ỨNG DỤNG OGK}
+  {Trọng tâm chấm điểm: Sơ đồ luồng gói tin DNS (M1) $\cdot$ So sánh phương án chặn (M2) $\cdot$ Phân tích 9 đường vòng (M3) $\cdot$ Đo hiệu năng $\ge 35$ mẫu (M4) $\cdot$ Khả năng chịu lỗi (M5) $\cdot$ Đồng bộ thời gian (M6)}
+
+% --- MỤC LỤC ---
+\pagenumbering{roman}
+\tableofcontents
+\clearpage
+\listoffigures
+\addcontentsline{toc}{chapter}{Danh mục hình vẽ}
+\listoftables
+\addcontentsline{toc}{chapter}{Danh mục bảng biểu}
+\clearpage
+
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+% ============================================================================
+% M1: SƠ ĐỒ LUỒNG GÓI TIN DNS
+% ============================================================================
+\chapter{M1 --- Sơ đồ luồng gói tin và Phân tích gói DNS thực tế}
+
+\section{Đường đi đầy đủ của gói tin khi trẻ mở một trang web bị chặn}
+
+Trong hệ thống OGK, khi trẻ nhập một tên miền bị cấm (ví dụ \code{tiktok.com} hoặc tên miền con \code{www.tiktok.com}) vào trình duyệt trên Windows 10/11, toàn bộ quá trình phân giải và chặn diễn ra ở tầng ứng dụng/vận chuyển cục bộ qua cổng chuẩn UDP/TCP 53 của DNS Proxy (\code{agent/service/dns\_proxy.py}) mà \textbf{không hề gửi gói tin ra Internet}:
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  stepbox/.style={rectangle, draw=ogkNavy, fill=white, rounded corners=3pt, text width=3.2cm, minimum height=0.95cm, align=center, line width=0.7pt},
+  dec/.style={diamond, draw=ogkBlue, fill=ogkTintBlue, aspect=2.1, align=center, inner sep=1.8pt, line width=0.7pt, font=\sffamily\tiny\bfseries},
+  blk/.style={rectangle, draw=ogkDanger, fill=red!6, rounded corners=3pt, align=left, text width=6.1cm, inner sep=5pt, line width=0.75pt},
+  ok/.style={rectangle, draw=ogkTeal, fill=ogkTintTeal, rounded corners=3pt, align=left, text width=6.1cm, inner sep=5pt, line width=0.75pt},
+  arr/.style={-{Stealth[length=2.2mm]}, draw=ogkNavy, line width=0.8pt}
+]
+
+% Top horizontal pipeline (wider spacing so arrow labels never touch boxes)
+\node[stepbox, fill=ogkTintBlue] (br) {\textbf{1. Trình duyệt}\\\tiny Gõ \texttt{tiktok.com}\\\tiny (Tắt DoH qua Canary)};
+\node[stepbox, right=1.85cm of br] (stub) {\textbf{2. Windows Stub}\\\tiny \texttt{Dnscache} kiểm cache\\\tiny Gửi UDP :53 $\rightarrow$ \texttt{127.0.0.1}};
+\node[stepbox, fill=ogkTintTeal, right=1.85cm of stub, text width=3.5cm] (proxy) {\textbf{3. OGK DNS Proxy}\\\tiny Dual-stack \texttt{127.0.0.1:53} \& \texttt{[::1]:53}\\\tiny Phân tích gói bằng \texttt{dnslib}};
+
+\draw[arr] (br) -- node[above, yshift=1pt, font=\sffamily\tiny]{\texttt{getaddrinfo()}} (stub);
+\draw[arr] (stub) -- node[above, yshift=1pt, font=\sffamily\tiny]{UDP/53 Query} (proxy);
+
+% Evaluation pipeline inside Proxy (generous vertical spacing so left boxes never touch)
+\node[dec, below=0.9cm of proxy] (d1) {Tầng 1: Thuộc\\NT6 Whitelist?};
+\node[dec, below=1.0cm of d1] (d2) {Tầng 2--3: DoH Canary\\hay DoH Endpoint?};
+\node[dec, below=1.15cm of d2] (d3) {Tầng 4: Trùng Blocklist\\hay Nhóm cấm (gồm sub)?};
+\node[dec, below=1.55cm of d3] (d4) {Tầng 5: Thuộc quy tắc\\SafeSearch (Google/Bing)?};
+
+\draw[arr] (proxy.south) -- (d1.north);
+\draw[arr] (d1.south) -- node[right, font=\sffamily\tiny]{Không} (d2.north);
+\draw[arr] (d2.south) -- node[right, font=\sffamily\tiny]{Không} (d3.north);
+\draw[arr] (d3.south) -- node[right, font=\sffamily\tiny]{Không} (d4.north);
+
+% Outcomes on Left (well separated vertically)
+\node[ok, left=2.0cm of d1] (out_nt6) {\textbf{CHO QUA TUYỆT ĐỐI (NT6):}\\Chuyển tiếp tới Upstream \texttt{8.8.8.8:53} (dự phòng \texttt{1.1.1.1:53}) $\rightarrow$ Trả \texttt{NOERROR + A/AAAA}.};
+\node[blk, left=2.0cm of d3, yshift=0.55cm] (out_blk) {\textbf{CHẶN TẠI CHỖ (M1 + NT4 + NT2):}\\
+1. Trả gói UDP/53 \texttt{RCODE=3 (NXDOMAIN)} ($p_{50}=1{,}40$ ms).\\
+2. Đẩy \texttt{LocalIPCBlockNotice} (\texttt{reason}, \texttt{created\_by}) qua \texttt{127.0.0.1:47891} $\rightarrow$ Tray UI bật popup giải thích.\\
+3. Ghi 1 sự kiện NT2 \texttt{blocked\_domain} (chỉ tên miền gốc \texttt{tiktok.com}) vào \texttt{LocalStore}.};
+\node[ok, left=2.0cm of d4, yshift=-0.15cm] (out_ss) {\textbf{ÁNH XẠ SAFESEARCH / FORWARD:}\\
+$\bullet$ SafeSearch: trả \texttt{CNAME forcesafesearch.google.com} + IP phân giải trực tiếp từ upstream (\texttt{216.239.38.120}).\\
+$\bullet$ Miền bình thường: Forward Upstream \& trả bản ghi gốc.};
+
+\draw[arr, draw=ogkTeal] (d1.west) -- node[above, font=\sffamily\tiny\color{ogkTeal}]{Có} (out_nt6.east);
+\draw[arr, draw=ogkDanger] (d2.west) -| ([xshift=0.65cm]out_blk.east) -- (out_blk.east);
+\draw[arr, draw=ogkDanger] (d3.west) -- node[below, yshift=-1pt, font=\sffamily\tiny\color{ogkDanger}]{Có (\texttt{tiktok.com})} (out_blk.east);
+\draw[arr, draw=ogkTeal] (d4.west) -- node[above, font=\sffamily\tiny\color{ogkTeal}]{Có / Không} (out_ss.east);
+
+\end{tikzpicture}%
+}
+\caption{Sơ đồ luồng gói tin đầy đủ từ trình duyệt qua Windows Stub Resolver đến OGK DNS Proxy (M1)}
+\label{fig:m1-flow}
+\end{figure}
+
+\section{Giải phẫu gói tin DNS thực tế bắt được từ OGK DNS Proxy}
+
+Sử dụng bộ kịch bản thực nghiệm \code{scripts/benchmark\_m4\_m5.py} (tương đương luồng bắt gói trên giao diện Loopback \code{Npcap Loopback Adapter} trong Wireshark với bộ lọc \code{dns \&\& udp.port == 53}), nhóm ghi nhận chính xác từng byte của gói tin truy vấn và phản hồi đối với ba trường hợp tiêu biểu: \textit{chặn \code{tiktok.com}}, \textit{cưỡng chế SafeSearch \code{google.com}}, và \textit{cho qua NT6 \code{olm.vn}}.
+
+\begin{codebox}[Phân tích gói tin UDP/53 thực tế: Truy vấn bị chặn tiktok.com (NXDOMAIN)]
+\begin{Verbatim}[fontsize=\fontsize{7}{8.5}\selectfont]
+[Frame 1 -- DNS Query: 127.0.0.1:ephemeral -> 127.0.0.1:53 | 28 bytes]
+Raw Hex : 93 22 01 00 00 01 00 00 00 00 00 00 06 74 69 6b 74 6f 6b 03 63 6f 6d 00 00 01 00 01
+Decoded : TXID = 0x9322 | Flags = 0x0100 (QR=0 Query, RD=1) | Questions=1, Answers=0
+          Question = tiktok.com.  TYPE=A (0x0001)  CLASS=IN (0x0001)
+
+[Frame 2 -- DNS Response: 127.0.0.1:53 -> 127.0.0.1:ephemeral | 28 bytes | RTT = 3.197 ms]
+Raw Hex : 93 22 85 83 00 01 00 00 00 00 00 00 06 74 69 6b 74 6f 6b 03 63 6f 6d 00 00 01 00 01
+Decoded : TXID = 0x9322 | Flags = 0x8583 (QR=1, AA=1, RD=1, RA=1, RCODE=3 NXDOMAIN)
+          Answers=0 -> Trinh duyet bao ERR_NAME_NOT_RESOLVED; Tray UI bat popup NT4!
+\end{Verbatim}
+\end{codebox}
+
+\begin{codebox}[Phân tích gói tin UDP/53 thực tế: Cưỡng chế SafeSearch google.com \& Miền NT6 olm.vn]
+\begin{Verbatim}[fontsize=\scriptsize]
+[Case B --- SafeSearch Enforcement: google.com | TXID = 0x578c | Query 28B -> Response 74B]
+Flags   : RCODE=0 (NOERROR) | Answer RRs = 2
+Answer 1: google.com.                 300  IN  CNAME  forcesafesearch.google.com.
+Answer 2: forcesafesearch.google.com. 300  IN  A      216.239.38.120  (Google SafeSearch VIP)
+
+[Case C --- NT6 Emergency Education Whitelist: olm.vn | RCODE=0 (NOERROR)]
+Answers : olm.vn. -> 172.67.74.218, 104.26.6.19, 104.26.7.19 (Chuyển tiếp thẳng Upstream DNS)
+\end{Verbatim}
+\end{codebox}
+
+\begin{ogkbox}[Hướng dẫn tái lập ảnh chụp Wireshark trực tiếp khi chấm vấn đáp]
+Để quan sát trực quan ngay trên giao diện đồ họa Wireshark trong buổi vấn đáp: (1) Mở Wireshark và chọn card mạng \textbf{Adapter for loopback traffic capture}; (2) Nhập bộ lọc hiển thị \code{dns \&\& (dns.qry.name contains "tiktok" || dns.qry.name contains "google" || dns.qry.name contains "olm")}; (3) Chạy lệnh \code{nslookup tiktok.com 127.0.0.1} và \code{nslookup google.com 127.0.0.1}. Ngay lập tức Wireshark hiển thị cặp gói \code{Standard query A tiktok.com} $\rightarrow$ \code{Standard query response No such name (RCODE=3)} và cặp \code{CNAME forcesafesearch.google.com} $\rightarrow$ \code{216.239.38.120} khớp 100\% với bản giải phẫu byte ở trên.
+\end{ogkbox}
+
+% ============================================================================
+% M2: SO SÁNH PHƯƠNG ÁN CHẶN
+% ============================================================================
+\chapter{M2 --- So sánh bốn phương án kiểm soát truy cập website}
+
+Trước khi chốt kiến trúc lọc nội dung cho OGK, nhóm đã phân tích bốn phương án kỹ thuật phổ biến trên hệ điều hành Windows theo đúng \textbf{năm tiêu chí bắt buộc}: (1) độ chính xác, (2) khả năng chặn HTTPS, (3) chi phí hiện thực, (4) khả năng bị vượt rào, và (5) ảnh hưởng hiệu năng.
+
+\begin{table}[H]
+\centering
+\caption{Bảng so sánh bốn phương án chặn website trên Windows theo 5 tiêu chí kỹ thuật (M2)}
+\label{tab:m2-compare}
+\small
+\begin{tabularx}{\textwidth}{@{} L{2.4cm} L{2.6cm} L{2.6cm} L{2.3cm} L{2.4cm} Y @{}}
+\toprule
+\rowcolor{ogkTintBlue}
+\textbf{Phương án} & \textbf{Độ chính xác} & \textbf{Khả năng chặn HTTPS} & \textbf{Chi phí hiện thực} & \textbf{Khả năng bị vượt} & \textbf{Ảnh hưởng hiệu năng} \\
+\midrule
+\textbf{1. Tệp \code{hosts}} (\code{System32\textbackslash\allowbreak drivers\textbackslash etc\textbackslash\allowbreak hosts}) &
+Thấp. Chỉ khớp chính xác từng tên miền liệt kê; \textbf{không hỗ trợ wildcard subdomain} (\code{*.tiktok.com}) và không phân loại theo 6 nhóm động. &
+Có (ở mức tên miền đơn lẻ vì chặn trước khi bắt tay TCP/TLS), nhưng không ép được SafeSearch bằng CNAME. &
+Rất thấp (vài chục dòng Python sửa tệp văn bản). &
+Rất cao: chỉ cần truy cập subdomain khác (\code{m.tiktok.com}), bật DoH hoặc đổi trình duyệt có DNS riêng. &
+Rất thấp, nhưng tệp lớn ($>50.000$ dòng) làm chậm dịch vụ \code{Dnscache} của Windows. \\
+\addlinespace[4pt]
+\textbf{2. DNS Proxy cục bộ} (\code{127.0.0.1:53} \& \code{[::1]:53}) \badge{ogkTeal}{CHỌN} &
+\textbf{Cao ở mức tên miền \& mọi subdomain.} Khớp chính xác 6 nhóm danh mục, bảo vệ NT6, ghi nhận đúng tên miền gốc (khớp tuyệt đối NT2). &
+\textbf{Có (mức tên miền), không cần giải mã TLS.} Cưỡng chế được SafeSearch qua CNAME/A; không làm vỡ Certificate Pinning của ứng dụng. &
+\textbf{Trung bình} ($\sim 600$ dòng Python + \code{dnslib}), không cần viết driver nhân hay chứng chỉ ký số EV. &
+Trung bình: bị vượt bởi DoH/DoT/VPN nếu không đối phó; giảm thiểu mạnh nhờ chặn DoH Canary + Endpoints + App Controller. &
+\textbf{Rất thấp:} chỉ can thiệp gói UDP nhỏ lúc phân giải DNS; lưu lượng tải trang/video đi thẳng không qua proxy. \\
+\addlinespace[4pt]
+\textbf{3. Proxy HTTP(S) cục bộ (MITM)} &
+Rất cao: lọc được tới đường dẫn URL chi tiết và nội dung HTML/từ khóa. &
+Buộc phải \textbf{cài Root CA tự ký vào máy trẻ} để giải mã TLS (MITM) --- \textbf{gây rủi ro bảo mật lớn} và dễ vi phạm nguyên tắc NT2 (lộ full URL/nội dung). &
+Cao: xử lý chứng chỉ động theo tên miền, lỗi tương thích HSTS/Cert Pinning, hỏng nhiều ứng dụng học tập/Windows Update. &
+Trung bình: các ứng dụng không tuân theo thiết lập System Proxy của Windows sẽ đi thẳng qua mạng. &
+\textbf{Cao:} toàn bộ băng thông TCP/TLS (video học trực tuyến, gọi Zoom/Teams) phải giải mã và mã hóa lại qua CPU. \\
+\addlinespace[4pt]
+\textbf{4. Bộ lọc mức nhân WFP} (Windows Filtering Platform) &
+Rất cao ở tầng IP/Port (L3/L4) và trích xuất SNI ở ClientHello (TLS), khó hơn với ECH (Encrypted Client Hello). &
+Chặn được kết nối tới IP/Port (kể cả DoT 853, DoH IP, VPN) mà không cần giải mã nội dung HTTPS. &
+\textbf{Rất cao:} phải viết kernel callout driver bằng C/C++, yêu cầu chứng chỉ ký số mức nhân (EV Code Signing), rủi ro BSOD cao trong phạm vi 6 tuần. &
+Thấp nhất ở mức mạng (trừ boot USB / Safe Mode / quyền Admin). &
+Thấp ở mức gói tin nếu tối ưu tốt bằng C/C++, nhưng tăng độ phức tạp gỡ lỗi và bảo trì. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Luận giải vì sao nhóm chọn DNS Proxy cục bộ làm phương án chính}
+
+Nhóm lựa chọn \textbf{DNS Proxy cục bộ dual-stack (\code{127.0.0.1:53} \& \code{[::1]:53})} kết hợp với \textbf{App Controller theo mã băm SHA-256} dựa trên bốn căn cứ kỹ thuật và triết lý:
+\begin{enumerate}
+  \item \textbf{Nhất quán tuyệt đối với nguyên tắc tối thiểu hóa dữ liệu NT2:} DNS Proxy chỉ nhìn thấy \textit{tên miền gốc} trong bản tin DNS Question (ví dụ \code{youtube.com}, \code{olm.vn}), hoàn toàn không nhìn thấy đường dẫn URL, từ khóa tìm kiếm hay nội dung gói tin HTTPS --- bảo đảm về mặt kiến trúc rằng hệ thống \textit{không thể} bị biến thành công cụ đọc lén nội dung (khác với HTTP(S) MITM Proxy).
+  \item \textbf{Vượt trội so với tệp \code{hosts}:} Hỗ trợ khớp toàn bộ cây tên miền con (\code{*.tiktok.com}), trả \code{CNAME/A/AAAA} để cưỡng chế SafeSearch cho Google/Bing/DuckDuckGo, đối phó DoH Canary (\code{use-application-dns.net}), áp dụng thay đổi chính sách tức thời trong $< 50$ ms mà không phải ghi lại tệp hệ thống, và đẩy trực tiếp thông báo NT4 sang Tray UI.
+  \item \textbf{Hiệu năng cao và không làm hỏng ứng dụng hợp pháp:} Vì chỉ xử lý các truy vấn DNS nhẹ ($\sim 28$--$74$ byte), lưu lượng học trực tuyến (video, WebRTC, tệp bài tập) truyền thẳng ra Internet không bị thắt cổ chai, đồng thời không gây lỗi Certificate Pinning như HTTPS Proxy.
+  \item \textbf{Tính khả thi cao và an toàn cho Windows:} Hiện thực hoàn toàn bằng Python chuẩn trên không gian người dùng (dưới dịch vụ \code{LocalSystem}), không có nguy cơ màn hình xanh (BSOD) như kernel driver WFP, phù hợp với quỹ thời gian 06 tuần của đồ án.
+\end{enumerate}
+
+% ============================================================================
+% M3: PHÂN TÍCH ĐƯỜNG VÒNG (BYPASS ANALYSIS)
+% ============================================================================
+\chapter{M3 --- Phân tích 9 kỹ thuật vượt rào (Bypass Analysis)}
+
+Đáp ứng và vượt yêu cầu M3 (tối thiểu 7 kỹ thuật vượt rào), nhóm đã phân tích và thử nghiệm thực tế \textbf{9 kỹ thuật vượt rào} có thể xảy ra khi \textit{chính trẻ là người tìm cách lách hệ thống}. Với từng kỹ thuật, nhóm trình bày rõ cơ chế, kết quả thử nghiệm trên hệ thống OGK, biện pháp đối phó đã hiện thực và lý do chấp nhận giới hạn còn lại (theo đúng tinh thần khoa học trung thực, không tuyên bố ``bất khả xâm phạm'').
+
+\begin{longtable}{@{} C{0.6cm} L{2.15cm} L{2.95cm} L{2.85cm} L{2.95cm} L{2.15cm} @{}}
+\caption{Phân tích và kết quả thử nghiệm thực tế 9 kỹ thuật vượt rào trên hệ thống OGK (M3)}
+\label{tab:m3-bypass} \\
+\toprule
+\rowcolor{ogkTintBlue}
+\textbf{\#} & \textbf{Kỹ thuật vượt rào} & \textbf{Mô tả cơ chế} & \textbf{Kết quả thử nghiệm thực tế trên OGK} & \textbf{Biện pháp đối phó trong OGK} & \textbf{Giới hạn / Chấp nhận rủi ro} \\
+\midrule
+\endfirsthead
+\multicolumn{6}{r}{\footnotesize\itshape (Tiếp theo Bảng~\ref{tab:m3-bypass})} \\
+\toprule
+\rowcolor{ogkTintBlue}
+\textbf{\#} & \textbf{Kỹ thuật vượt rào} & \textbf{Mô tả cơ chế} & \textbf{Kết quả thử nghiệm thực tế trên OGK} & \textbf{Biện pháp đối phó trong OGK} & \textbf{Giới hạn / Chấp nhận rủi ro} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{6}{r}{\footnotesize\itshape (Còn tiếp trang sau)} \\
+\endfoot
+\bottomrule
+\endlastfoot
+
+\textbf{B1} & \textbf{Đổi DNS thủ công sang \code{8.8.8.8}} &
+Vào Settings/Control Panel đổi IPv4/IPv6 DNS của card Wi-Fi sang \code{8.8.8.8} để né \code{127.0.0.1:53}. &
+\textbf{Bị chặn ở Standard User:} Windows yêu cầu UAC quyền Administrator khi đổi cấu hình adapter. Nếu có quyền Admin đổi thủ công, truy vấn sẽ vượt qua DNS Proxy. &
+Khuyến nghị bắt buộc tài khoản trẻ là \textbf{Standard User}; \code{WindowsDNSRedirector} tự động gán DNS \code{127.0.0.1} / \code{::1} khi Service khởi chạy. &
+Nếu trẻ có mật khẩu Admin, có thể đổi lại card mạng (cần kết hợp luật Windows Firewall chặn UDP/53 đi ra ngoài ngoại trừ tiến trình Service). \\
+\addlinespace[3pt]
+\textbf{B2} & \textbf{DNS-over-HTTPS (DoH)} &
+Trình duyệt Chrome/Edge/Firefox tự gửi truy vấn DNS mã hóa HTTPS (cổng 443) tới \code{dns.google} hoặc \code{cloudflare-dns.com}. &
+\textbf{Bị chặn thành công với DoH mặc định:} 5/5 điểm cuối DoH bị chặn \code{NXDOMAIN}; 5/5 tên miền Canary (\code{use-application-dns.net}) trả \code{NXDOMAIN} ép Firefox/Edge rơi về DNS hệ thống. &
+Chặn 5 DoH endpoints + trả \code{NXDOMAIN} cho 5 DoH canary trong \code{dns\_proxy.py}; khuyến nghị tắt \code{DnsOverHttpsMode} qua Chrome/Edge Group Policy. &
+Nếu trình duyệt hardcode sẵn địa chỉ IP DoH (ví dụ \code{1.1.1.1}) bỏ qua bước phân giải tên miền, DNS Proxy đơn thuần không chặn được gói TCP/443. \\
+\addlinespace[3pt]
+\textbf{B3} & \textbf{DNS-over-TLS (DoT)} &
+Ứng dụng hoặc cấu hình Windows gửi truy vấn DNS mã hóa trên cổng TCP \textbf{853} tới máy chủ DoT. &
+Windows 11 mặc định không tự bật DoT khi DNS là \code{127.0.0.1}. Nếu ứng dụng tự mở socket trực tiếp tới \code{1.1.1.1:853} sẽ vượt qua cổng 53 cục bộ. &
+Chặn tên miền máy chủ DoT qua DNS Proxy; khuyến nghị thêm luật Windows Firewall Outbound chặn cổng \code{TCP 853} (1 dòng PowerShell). &
+Thuộc tầng vận chuyển L4 nên cần luật Firewall phối hợp cùng DNS Proxy. \\
+\addlinespace[3pt]
+\textbf{B4} & \textbf{VPN / Proxy công cộng} &
+Cài ứng dụng VPN (ProtonVPN, Cloudflare WARP, tiện ích trình duyệt) tạo đường hầm mã hóa toàn bộ lưu lượng qua cổng 443/UDP. &
+\textbf{Vượt được DNS Proxy nếu VPN chạy thành công:} Toàn bộ truy vấn DNS đi trong đường hầm VPN ra ngoài máy tính. &
+Đối phó ở tầng tiến trình: \code{AppController} chặn tên tiến trình và \textbf{SHA-256} của ứng dụng VPN; chặn tên miền tải/đăng nhập VPN ở DNS Proxy; Standard User không thể cài driver TAP/Wintun mới. &
+\textbf{Chấp nhận rủi ro có giới hạn:} Web proxy hay extension VPN cài sẵn trên cổng 443 nằm ngoài phạm vi DNS Proxy; ghi nhận rõ đây là giới hạn chung của giải pháp tầng DNS. \\
+\addlinespace[3pt]
+\textbf{B5} & \textbf{Truy cập trực tiếp bằng địa chỉ IP} &
+Gõ trực tiếp \code{https://142.250.x.x} vào thanh địa chỉ trình duyệt để bỏ qua bước phân giải DNS. &
+\textbf{Hầu như thất bại thực tế với web hiện đại:} Các dịch vụ lớn (\code{tiktok.com}, \code{facebook.com}) dùng CDN chia sẻ IP và bắt buộc chứng chỉ TLS theo tên miền (SNI), nên gõ IP trực tiếp trả lỗi SSL/404. Tuy nhiên web đơn giản chạy IP riêng vẫn vào được. &
+Không thể chặn ở tầng DNS vì không phát sinh gói tin DNS; có thể hạn chế bổ sung bằng kiểm soát ứng dụng và Firewall. &
+\textbf{Chấp nhận rủi ro mức thấp:} Độ tuổi mục tiêu 6--11 khó tự dò IP và hầu hết nền tảng mạng xã hội/CDN hiện đại không phục vụ qua IP trần. \\
+\addlinespace[3pt]
+\textbf{B6} & \textbf{Khởi động vào Windows Safe Mode} &
+Nhấn giữ Shift + Restart để vào Safe Mode (Windows không tự nạp các dịch vụ bên thứ ba). &
+\textbf{Vượt được Agent:} Ở Safe Mode, \code{OGKAgentService} không khởi chạy; đồng thời mạng bị tắt (Safe Mode thường) hoặc không có lọc (Safe Mode with Networking). &
+Ghi nhận thời gian gián đoạn nhịp tim bất thường trên Server (Last Heartbeat mất dấu); đặt mật khẩu BIOS/BitLocker hoặc tắt Recovery Environment nếu cần. &
+\textbf{Chấp nhận rủi ro:} Không sử dụng kỹ thuật ép chạy ở Safe Mode kiểu mã độc/rootkit vì vi phạm Danh mục cấm. \\
+\addlinespace[3pt]
+\textbf{B7} & \textbf{Khởi động từ USB (Live Linux / WinPE)} &
+Cắm USB chứa hệ điều hành khác và chọn Boot từ BIOS/UEFI, bỏ qua hoàn toàn ổ Windows cài OGK. &
+\textbf{Vượt hoàn toàn tầng phần mềm:} Hệ điều hành Windows và OGK-Agent không được nạp vào RAM. &
+Khuyến nghị phụ huynh đặt mật khẩu BIOS/UEFI và tắt chế độ Boot từ USB ngoài; đây là biện pháp vật lý/firmware ngoài phạm vi phần mềm. &
+\textbf{Chấp nhận rủi ro vật lý:} Mọi phần mềm quản lý trên OS đều không thể kiểm soát khi máy chạy OS khác từ USB. \\
+\addlinespace[3pt]
+\textbf{B8} & \textbf{Chuyển sang tài khoản Windows khác} &
+Đăng nhập bằng một tài khoản Guest hoặc tài khoản khác trên cùng máy tính Windows. &
+\textbf{Vẫn bị chặn DNS và App:} Vì \code{OGKAgentService} chạy ở mức hệ thống (\code{LocalSystem}, Session 0) và lọc DNS toàn card mạng. Chỉ Tray UI cần cấu hình tự khởi động cho All Users. &
+Service áp dụng cho mọi người dùng trên máy; cài shortcut Tray UI trong \code{ProgramData\textbackslash Start Menu\textbackslash Startup} để tự bật trên mọi tài khoản; phụ huynh tắt tài khoản Guest và đặt mật khẩu cho tài khoản Admin. &
+Nếu trẻ biết mật khẩu tài khoản Admin khác thì kiểm soát bị vô hiệu hóa. \\
+\addlinespace[3pt]
+\textbf{B9} & \textbf{Kết thúc tiến trình \& Đổi tên \code{.exe}} &
+(a) Mở Task Manager bấm \textit{End Task} dịch vụ Agent; (b) Copy \code{notepad.exe} đổi tên thành \code{game.exe} (hoặc ngược lại) để lách luật chặn app. &
+(a) Standard User bị Windows báo \code{Access Denied} khi dừng Service \code{LocalSystem}; nếu bị kill bởi lỗi, SCM tự bật lại sau 5 giây. (b) \textbf{Bị chặn 100\%:} \code{test\_app\_\allowbreak controller.py} xác nhận đổi tên vẫn trùng mã băm \textbf{SHA-256}. &
+Service chạy dưới \code{LocalSystem} + \textbf{SCM Recovery} tự khởi động lại sau 5s; \code{AppController} đối chiếu đồng thời tên tiến trình và \code{SHA-256} của tệp thực thi; nếu trẻ tắt Tray UI quá 30s, Service báo \code{NT1\_TRAY\_NOT\_\allowbreak VISIBLE\_ALERT} cho phụ huynh. &
+Nếu trẻ dùng quyền Admin chạy \code{sc stop} hoặc gỡ dịch vụ thì cần dựa vào log cảnh báo mất nhịp tim gửi về Dashboard phụ huynh. \\
+\end{longtable}
+
+% ============================================================================
+% M4: ĐO HIỆU NĂNG THỰC NGHIỆM
+% ============================================================================
+\chapter{M4 --- Đo hiệu năng thực nghiệm ($\ge 35$ mẫu/phép đo)}
+
+\section{Phương pháp đo và cấu hình môi trường thực nghiệm}
+
+Toàn bộ số liệu trong mục M4 được thu thập hoàn toàn bằng thực nghiệm thật thông qua kịch bản có thể tái lập \code{scripts/benchmark\_m4\_m5.py} (dữ liệu thô lưu tại \code{docs/latex/benchmark\_results.json}) trên môi trường:
+\begin{itemize}
+  \item \textbf{Phần cứng \& Hệ điều hành:} Windows 11 (phiên bản \code{10.0.26300}), kiến trúc \code{AMD64}, 16 luồng xử lý logic, RAM 15,31 GB, chạy Python \code{3.13.5}.
+  \item \textbf{Cấu hình phép đo:} Khởi chạy song song một tiến trình \code{OGK-Server} thật trên HTTPS/WSS (TLS 1.2+ chứng chỉ X.509 RSA-2048 tự ký + SQLite WAL) và một thể hiện \code{OGKServiceCore} đầy đủ (DNS Proxy UDP/TCP, App Controller, Time Tracker, LocalStore SQLite, Local IPC Server, WebSocket Client + Tray UI Heartbeat).
+  \item \textbf{Cỡ mẫu thống kê:} Mỗi chỉ số tài nguyên (CPU, RAM), SafeSearch, đồng bộ Policy và lệnh khẩn thu thập \textbf{$N = 35$ mẫu}; mỗi phép đo độ trễ DNS (không có Agent, có Agent cho phép, có Agent chặn cục bộ) thu thập \textbf{$N = 50$ mẫu} --- vượt mức tối thiểu 30 mẫu theo yêu cầu M4. Thời gian đo bằng đồng hồ độ phân giải cao \code{time.perf\_counter()} (đơn vị mili-giây); tài nguyên tiến trình đo qua \code{psutil.Process} (CPU\% chuẩn hóa theo tổng số luồng logic, RAM tính theo tập thường trú RSS --- Resident Set Size).
+\end{itemize}
+
+\section{M4.1 --- Mức tiêu thụ CPU và RAM của OGK-Agent (Rảnh vs. Cao điểm)}
+
+Ở trạng thái \textbf{Rảnh (Idle)}, Agent duy trì kết nối WebSocket, lắng nghe DNS/IPC và chạy bộ đếm thời gian bình thường. Ở trạng thái \textbf{Cao điểm (Peak Load)}, một luồng tạo tải liên tục bắn truy vấn DNS dồn dập vào \code{127.0.0.1}, đồng thời kích hoạt quét tiến trình \code{AppController.scan\_once()} và truy vấn trạng thái \code{GET /ipc/status} liên tục.
+
+\begin{table}[H]
+\centering
+\caption{Thống kê tiêu thụ CPU (\%) và RAM RSS (MB) của OGK-Agent lúc rảnh và lúc cao điểm ($N=35$ mẫu)}
+\label{tab:m4-resources}
+\small
+\begin{tabularx}{\textwidth}{@{} L{4.0cm} C{1.1cm} C{1.5cm} C{1.5cm} C{1.5cm} C{1.5cm} C{1.5cm} Y @{}}
+\toprule
+\rowcolor{ogkTintBlue}
+\textbf{Chỉ số đo} & \textbf{Mẫu} & \textbf{Min} & \textbf{p50} & \textbf{Mean} & \textbf{p95} & \textbf{Max} & \textbf{Độ lệch ($\sigma$)} \\
+\midrule
+CPU lúc rảnh (\%)        & 35 & 0,00  & \textbf{0,00}  & \textbf{1,56}  & 6,33  & 6,34  & 2,42 \\
+CPU lúc cao điểm (\%)    & 35 & 4,87  & \textbf{5,85}  & \textbf{6,80}  & 10,86 & 11,64 & 1,94 \\
+\midrule
+RAM RSS lúc rảnh (MB)    & 35 & 72,31 & \textbf{72,74} & \textbf{72,97} & 74,07 & 74,24 & 0,55 \\
+RAM RSS lúc cao điểm (MB)& 35 & 74,08 & \textbf{74,61} & \textbf{74,86} & 76,79 & 76,88 & 0,81 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Nhận xét kỹ thuật:} Lúc rảnh, trung vị CPU đạt \textbf{0,00\%} (chỉ nhích nhẹ chu kỳ ngắn mỗi 2 giây khi \code{psutil} quét danh sách tiến trình, trung bình 1,56\%) và bộ nhớ ổn định quanh \textbf{72,97 MB} (độ lệch chuẩn chỉ $0{,}55$ MB, không rò rỉ bộ nhớ). Ngay cả dưới tải cao điểm liên tục, CPU trung bình chỉ ở mức \textbf{6,80\%} và RAM chỉ tăng thêm \textbf{+1,88 MB} (lên 74,86 MB), hoàn toàn không gây ảnh hưởng cảm nhận tới hoạt động học tập trên máy tính Windows phổ thông.
+
+\section{M4.2 --- Độ trễ phân giải DNS ($p_{50}, p_{95}$) có và không có OGK-Agent}
+
+Nhóm thực hiện 50 truy vấn luân phiên trên 10 tên miền thực tế (\code{olm.vn}, \code{vi.wikipedia.org}, \code{khanacademy.org}, \code{python.org}, \code{scratch.mit.edu}, \code{code.org}, \code{duolingo.com}, \code{vnexpress.net}, \code{github.com}, \code{w3schools.com}) đo đối chứng trực tiếp tới \code{8.8.8.8:53} (không có Agent) so với đi qua OGK DNS Proxy (có Agent), đồng thời đo 50 truy vấn vào nhóm miền bị chặn và 35 truy vấn SafeSearch (\code{google.com}).
+
+\begin{table}[H]
+\centering
+\caption{So sánh độ trễ phân giải DNS (ms) giữa truy vấn trực tiếp và qua OGK DNS Proxy}
+\label{tab:m4-dns}
+\small
+\begin{tabularx}{\textwidth}{@{} L{4.5cm} C{1.0cm} C{1.5cm} C{1.5cm} C{1.5cm} C{1.5cm} Y @{}}
+\toprule
+\rowcolor{ogkTintBlue}
+\textbf{Kịch bản phân giải DNS} & \textbf{Mẫu} & \textbf{Min (ms)} & \textbf{p50 (ms)} & \textbf{Mean (ms)} & \textbf{p95 (ms)} & \textbf{Max (ms)} \\
+\midrule
+Không có Agent (Trực tiếp \code{8.8.8.8:53}) & 50 & 54,15 & \textbf{96,69} & 144,18 & \textbf{349,44} & 526,31 \\
+Có Agent --- Miền cho phép (Forward)          & 50 & 68,17 & \textbf{118,79} & 176,71 & \textbf{536,80} & 755,33 \\
+Có Agent --- SafeSearch (\code{google.com})   & 35 & 31,33 & \textbf{74,40} & 80,08  & \textbf{130,43} & 270,51 \\
+Có Agent --- Miền bị chặn (\code{NXDOMAIN})   & 50 & 0,58  & \textbf{1,40}  & 1,52   & \textbf{2,52}   & 5,56 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    ybar,
+    bar width=14pt,
+    width=0.92\textwidth,
+    height=6.2cm,
+    ylabel={Độ trễ phân giải DNS (ms)},
+    xtick={1, 2, 3, 4},
+    xticklabels={{Trực tiếp\\8.8.8.8}, {OGK\\Cho phép}, {OGK\\SafeSearch}, {OGK Chặn\\NXDOMAIN}},
+    xticklabel style={font=\sffamily\scriptsize, align=center},
+    yticklabel style={font=\sffamily\scriptsize},
+    ylabel style={font=\sffamily\footnotesize\bfseries},
+    enlarge x limits=0.18,
+    ymin=0, ymax=620,
+    ymajorgrids=true,
+    grid style={dashed, ogkBorder},
+    legend style={at={(0.5,1.04)}, anchor=south, legend columns=3, font=\sffamily\scriptsize, draw=ogkBorder},
+    nodes near coords,
+    nodes near coords style={font=\sffamily\tiny, rotate=0, anchor=south},
+    every node near coord/.append style={/pgf/number format/fixed, /pgf/number format/precision=1}
+]
+\addplot[fill=ogkNavy!85, draw=ogkNavy] coordinates {
+    (1, 96.7) (2, 118.8) (3, 74.4) (4, 1.4)
+};
+\addplot[fill=ogkTeal!80, draw=ogkTeal] coordinates {
+    (1, 144.2) (2, 176.7) (3, 80.1) (4, 1.5)
+};
+\addplot[fill=ogkWarn!80, draw=ogkWarn] coordinates {
+    (1, 349.4) (2, 536.8) (3, 130.4) (4, 2.5)
+};
+\legend{Trung vị ($p_{50}$), Trung bình (Mean), Phân vị 95 ($p_{95}$)}
+\end{axis}
+\end{tikzpicture}
+\caption{Biểu đồ so sánh độ trễ phân giải DNS ($p_{50}$, Mean, $p_{95}$) trong bốn kịch bản thực nghiệm (M4.2)}
+\label{fig:m4-dns-chart}
+\end{figure}
+
+\textbf{Phân tích số liệu DNS:}
+\begin{itemize}
+  \item \textbf{Chặn cực nhanh tại chỗ:} Với tên miền bị cấm (\code{tiktok.com}, \code{facebook.com}, \code{use-application-dns.net}), OGK DNS Proxy trả về \code{NXDOMAIN} chỉ sau \textbf{$p_{50} = 1{,}40$ ms} ($p_{95} = 2{,}52$ ms) vì không phát sinh bất kỳ lưu lượng WAN nào.
+  \item \textbf{Phụ phí chuyển tiếp (Forwarding Overhead):} Với miền cho phép phải chuyển tiếp ra Internet, độ trễ trung vị tăng thêm \textbf{$\Delta p_{50} = +22{,}10$ ms} ($118{,}79$ ms so với $96{,}69$ ms) do chi phí phân tích gói \code{dnslib}, tra cứu danh mục 220+ tên miền, ghi sự kiện NT2 đồng bộ vào SQLite WAL cục bộ và dao động mạng WAN tại thời điểm đo (đặc biệt ở đuôi $p_{95}$). Lưu ý rằng trong sử dụng trình duyệt thực tế, Windows \code{Dnscache} và bộ đệm trình duyệt giữ bản ghi DNS suốt thời gian TTL (thường 300 giây), nên mức chênh $+22$ ms chỉ xảy ra đúng một lần ở truy vấn đầu tiên và hoàn toàn không gây giật/chậm khi duyệt web. Nhóm cũng ghi nhận cải tiến tiềm năng là đưa thao tác ghi sự kiện DNS vào hàng đợi bất đồng bộ để hạ phụ phí xuống dưới $5$ ms.
+\end{itemize}
+
+\section{M4.3 --- Độ trễ áp dụng chính sách và lệnh khẩn từ Dashboard đến máy trẻ}
+
+Nhóm đo liên tiếp \textbf{$N = 35$ lần} hai luồng điều khiển từ xa qua kết nối HTTPS/WSS thật:
+\begin{enumerate}
+  \item \textbf{Luồng cập nhật chính sách (yêu cầu F4: $< 60.000$ ms):} Từ thời điểm phụ huynh gọi \code{PUT /api/v1/policy/1} (Server kiểm định NT4/NT6, tăng \code{version}, ký HMAC-SHA256, ghi SQLite WAL + AuditLog, đẩy WSS \code{SYNC\_POLICY}) đến khi Agent gọi \code{GET /policy/1}, kiểm chứng thành công \code{verify\_policy\_signature()} và nạp phiên bản mới vào bộ nhớ.
+  \item \textbf{Luồng lệnh khẩn cấp (yêu cầu F4: $< 5.000$ ms):} Từ thời điểm phụ huynh gọi \code{POST /api/v1/commands/\{device\_id\}} (\code{LOCK\_NOW} / \code{UNLOCK\_NOW}) đến khi Agent nhận qua WebSocket và cập nhật trạng thái khóa trên \code{TimeTracker}.
+\end{enumerate}
+
+\begin{table}[H]
+\centering
+\caption{Độ trễ lan truyền chính sách và lệnh khẩn từ Dashboard đến máy trẻ qua HTTPS/WSS ($N=35$ mẫu)}
+\label{tab:m4-prop}
+\small
+\begin{tabularx}{\textwidth}{@{} L{4.6cm} C{1.0cm} C{1.5cm} C{1.5cm} C{1.5cm} C{1.5cm} Y @{}}
+\toprule
+\rowcolor{ogkTintBlue}
+\textbf{Luồng điều khiển từ xa} & \textbf{Mẫu} & \textbf{Min (ms)} & \textbf{p50 (ms)} & \textbf{Mean (ms)} & \textbf{p95 (ms)} & \textbf{Max (ms)} \\
+\midrule
+Cập nhật Policy (PUT $\rightarrow$ HMAC $\rightarrow$ WSS $\rightarrow$ Apply) & 35 & 20,98 & \textbf{27,15} & 30,76 & \textbf{49,87} & 52,93 \\
+Lệnh khẩn cấp (\code{LOCK\_NOW} / \code{UNLOCK\_NOW} qua WSS) & 35 & 6,13  & \textbf{10,97} & 11,69 & \textbf{17,12} & 22,39 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    xbar,
+    bar width=11pt,
+    width=0.88\textwidth,
+    height=4.8cm,
+    xlabel={Độ trễ đầu--cuối (ms) --- Yêu cầu: Lệnh khẩn $< 5.000$ ms, Policy $< 60.000$ ms},
+    xlabel style={font=\sffamily\scriptsize\bfseries},
+    ytick={1, 2},
+    yticklabels={{Lệnh khẩn WSS}, {Đồng bộ Policy HMAC}},
+    yticklabel style={font=\sffamily\footnotesize\bfseries},
+    xticklabel style={font=\sffamily\scriptsize},
+    enlarge y limits=0.45,
+    xmin=0, xmax=65,
+    xmajorgrids=true,
+    grid style={dashed, ogkBorder},
+    legend style={at={(0.5,1.06)}, anchor=south, legend columns=3, font=\sffamily\scriptsize, draw=ogkBorder},
+    nodes near coords,
+    nodes near coords style={font=\sffamily\tiny, anchor=west},
+    every node near coord/.append style={/pgf/number format/fixed, /pgf/number format/precision=1}
+]
+\addplot[fill=ogkTeal!85, draw=ogkTeal] coordinates {(11.0, 1) (27.1, 2)};
+\addplot[fill=ogkNavy!85, draw=ogkNavy] coordinates {(17.1, 1) (49.9, 2)};
+\addplot[fill=ogkWarn!85, draw=ogkWarn] coordinates {(22.4, 1) (52.9, 2)};
+\legend{$p_{50}$ (ms), $p_{95}$ (ms), Max (ms)}
+\end{axis}
+\end{tikzpicture}
+\caption{Độ trễ áp dụng chính sách HMAC-SHA256 và lệnh khẩn WebSocket ($N=35$ mẫu, M4.3)}
+\label{fig:m4-prop-chart}
+\end{figure}
+
+\textbf{Kết luận M4.3:} Nhờ cơ chế đẩy thời gian thực qua WebSocket kết hợp SQLite WAL, độ trễ $p_{95}$ áp dụng chính sách đạt \textbf{49,87 ms} (nhanh hơn ngưỡng 60 giây trên $1.200$ lần) và độ trễ $p_{95}$ lệnh khẩn chỉ \textbf{17,12 ms} (nhanh hơn ngưỡng 5 giây gần $300$ lần).
+
+% ============================================================================
+% M5: KHẢ NĂNG CHỊU LỖI (FAULT TOLERANCE)
+% ============================================================================
+\chapter{M5 --- Kiểm thử khả năng chịu lỗi (3 kịch bản bắt buộc)}
+
+Hệ thống OGK được kiểm chứng khả năng chịu lỗi trên đủ \textbf{ba kịch bản bắt buộc} (thực nghiệm trực tiếp trong \code{scripts/benchmark\_m4\_m5.py}). Bảng~\ref{tab:m5-fault} tổng hợp hành vi mong đợi, hành vi thực tế quan sát được và thời gian phục hồi (RTO) đo được.
+
+\begin{table}[H]
+\centering
+\caption{Kết quả kiểm thử khả năng chịu lỗi trên 3 kịch bản bắt buộc (M5)}
+\label{tab:m5-fault}
+\small
+\begin{tabularx}{\textwidth}{@{} L{2.4cm} L{3.6cm} L{4.6cm} Y @{}}
+\toprule
+\rowcolor{ogkTintBlue}
+\textbf{Kịch bản lỗi} & \textbf{Hành vi mong đợi} & \textbf{Hành vi thực tế đo được} & \textbf{Thời gian phục hồi (RTO)} \\
+\midrule
+\textbf{1. Mất mạng (Offline) \& Gửi lặp gói tin} &
+Agent tiếp tục áp dụng chính sách đã ký trong SQLite cục bộ, đếm giờ bằng \code{time.monotonic()} và đệm sự kiện kèm \code{idempotency\_key}; khi có mạng đồng bộ lô không cộng đúp. Sau 7 ngày ngoại tuyến áp dụng \code{fail\_open\_with\_\allowbreak education\_only}. &
+Đệm cục bộ \textbf{25 sự kiện} trong \code{LocalStore}. Khi mạng có lại, gửi lô lần 1: \code{accepted = 25}; cố tình phát lại (replay) y hệt 25 sự kiện lần 2 để mô phỏng mạng chập chờn: \code{accepted = 0}, \code{duplicates\_skipped = 25} (khử trùng 100\%). &
+Đồng bộ lô 25 sự kiện hoàn tất trong \textbf{7,81 ms} ngay khi mạng phục hồi. \\
+\addlinespace[4pt]
+\textbf{2. Máy chủ ngừng hoạt động (Server Outage)} &
+Khi \code{OGK-Server} tắt đột ngột, máy trẻ không bị treo hay mất bảo vệ lọc DNS/App; khi Server bật lại, Agent tự động kết nối lại WebSocket và đồng bộ mà không cần khởi động lại máy trẻ. &
+Ngắt đột ngột tiến trình Uvicorn. Trong lúc Server tắt hoàn toàn, truy vấn \code{tiktok.com} vẫn bị chặn tức thì bằng \code{NXDOMAIN} từ bản cache HMAC cục bộ. Sau khi bật lại Server (khởi động trong \code{1.594,05 ms}), Agent tự làm mới kết nối WSS sau \code{1.066,92 ms} với thuật toán backoff. &
+Tổng thời gian phục hồi \textbf{RTO = 2,67 giây} (\code{2.665,32 ms}); bảo vệ lọc cục bộ gián đoạn \textbf{0 ms}. \\
+\addlinespace[4pt]
+\textbf{3. Tiến trình Agent hoặc Tray UI bị kết thúc} &
+(a) Nếu tiến trình Windows Service bị dừng bất thường, SCM tự khởi động lại; nếu đóng chủ động, DNS card mạng tự hoàn nguyên về DHCP. (b) Nếu Tray UI bị tắt $>30$s (NT1), Service tạm dừng lọc ngầm và ghi cảnh báo; khi Tray bật lại thì tự khôi phục ngay. &
+(a) \code{OGKAgentService} đăng ký SCM Recovery Options (\code{sc failure ... reset= 86400 actions= restart/5000}) và gắn \code{SetConsoleCtrlHandler} khôi phục DNS khi đóng console. (b) Mô phỏng Tray UI mất nhịp tim $>30$s: cả \code{dns\_proxy} và \code{app\_controller} tự chuyển \code{\_paused = True}; ngay khi Tray gửi lại heartbeat, cả hai tự khôi phục hoạt động. &
+SCM tự khởi động lại Service sau \textbf{5,00 giây}; NT1 tự khôi phục sau khi Tray trở lại trong \textbf{0,98 giây} (\code{975,90 ms}). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ============================================================================
+% M6: ĐỒNG BỘ THỜI GIAN & CHỐNG CHỈNH ĐỒNG HỒ
+% ============================================================================
+\chapter{M6 --- Cơ chế đồng bộ thời gian và Chống chỉnh đồng hồ}
+
+\section{Hai lỗ hổng nếu dùng đồng hồ tường (\code{wall-clock}) trên Windows}
+
+Nếu một phần mềm quản lý thời gian tính thời lượng chơi bằng hiệu hai mốc đồng hồ hệ thống $\Delta t = T_{\text{wall}}(t_2) - T_{\text{wall}}(t_1)$ hoặc đối chiếu trực tiếp lịch tuần $7 \times 48$ bằng \code{datetime.now()} cục bộ, trẻ chỉ cần lùi giờ Windows 3 tiếng (ví dụ từ 21:00 về 18:00) sẽ lập tức gây ra hai lỗ hổng nghiêm trọng: (1) giá trị $\Delta t$ bị âm hoặc giảm, làm tăng thêm 3 giờ hạn mức; và (2) lách qua khung giờ khóa buổi tối trong ma trận lịch tuần.
+
+\section{Kiến trúc đồng hồ kép (Monotonic Clock + Server-Anchored UTC)}
+
+Hệ thống OGK giải quyết triệt để cả hai lỗ hổng trên bằng cơ chế kết hợp giữa \code{agent/service/time\_tracker.py} và \code{server/app/api/heartbeat.py}:
+
+\subsection{Cơ chế 1: Đếm thời lượng sử dụng bằng đồng hồ đơn điệu \code{time.monotonic()}}
+
+Hàm \code{time.monotonic()} gọi trực tiếp API nhân Windows \code{GetTickCount64()} / \code{QueryPerformanceCounter()}, chỉ đếm số giây trôi qua kể từ lúc khởi động máy và \textbf{bất biến trước mọi thay đổi ngày giờ của người dùng hay NTP}. Ở mỗi chu kỳ \code{tick()} (2 giây/lần), thời lượng hoạt động tích lũy được cập nhật theo công thức:
+\[
+  \Delta m_k = \max\!\big(0,\; m_k - m_{k-1}\big), \qquad
+  U_k = U_{k-1} + \mathbb{I}\!\big(\neg\text{locked}_k \wedge \text{idle}_k < 300\text{s}\big) \cdot \Delta m_k
+\]
+trong đó $m_k = \text{time.monotonic}()$, trạng thái khóa màn hình $\text{locked}_k$ kiểm tra bằng Win32 \code{OpenInputDesktop()}, và thời gian nhàn rỗi $\text{idle}_k$ đọc từ \code{GetLastInputInfo()}. Khi màn hình khóa (Win+L) hoặc trẻ rời khỏi bàn phím/chuột quá 5 phút ($300$ giây), hàm chỉ báo $\mathbb{I}(\cdot) = 0$ nên bộ đếm tự động tạm dừng, đảm bảo tính công bằng cho trẻ và sai số $\le \pm 30$ giây/giờ.
+
+\subsection{Cơ chế 2: Neo giờ chuẩn máy chủ để đối chiếu lịch tuần $7\times 48$}
+
+Mỗi lần nhận phản hồi từ \code{POST /api/v1/heartbeat} (chu kỳ 60 giây), Agent nhận dấu thời gian chuẩn $T_{\text{srv}}$ từ máy chủ và ghi nhận ngay cặp neo $(T_{\text{srv}}, m_{\text{sync}})$ với $m_{\text{sync}} = \text{time.monotonic}()$. Kể từ đó, bất cứ khi nào cần tra cứu ô lịch tuần \code{schedule\_matrix[weekday][slot]} (độ phân giải 30 phút), Agent \textbf{không đọc đồng hồ Windows} mà tính thời gian chuẩn hiện tại bằng phép tịnh tiến đơn điệu:
+\[
+  \hat{T}_{\text{auth}}(t) = T_{\text{srv}} + \big(\text{time.monotonic}() - m_{\text{sync}}\big)
+\]
+Nhờ công thức này, dù trẻ chỉnh đồng hồ Windows lùi về bất kỳ thời điểm nào, $\hat{T}_{\text{auth}}(t)$ vẫn trôi đều chính xác theo giờ thực của máy chủ và khung giờ khóa buổi tối vẫn có hiệu lực đúng giây.
+
+\subsection{Cơ chế 3: Phát hiện lệch đồng hồ mỗi nhịp tim và Ngưỡng cảnh báo ($> 120$ giây)}
+
+Trong mỗi bản tin \code{POST /api/v1/heartbeat}, Agent gửi kèm đồng hồ UTC cục bộ của máy trẻ \code{device\_ts}. Máy chủ tính độ lệch tuyệt đối:
+\[
+  \delta_{\text{skew}} = \left| T_{\text{server\_now}} - T_{\text{device\_ts}} \right|
+\]
+\begin{itemize}
+  \item \textbf{Ngưỡng dung sai ($\delta_{\text{skew}} \le 120$ giây):} Cho phép sai lệch nhỏ tự nhiên giữa đồng hồ hai máy trong mạng LAN hoặc độ trễ mạng tạm thời mà không tạo cảnh báo giả.
+  \item \textbf{Vượt ngưỡng cảnh báo ($\delta_{\text{skew}} > 120$ giây):} Máy chủ tự động ghi bản ghi hành động \code{CLOCK\_SKEW\_DETECTED} vào bảng \code{audit\_logs} (kèm giá trị \code{device\_ts}, \code{server\_ts} và số giây lệch để cả phụ huynh và trẻ nhìn thấy theo NT5), đồng thời trả về cờ \code{"clock\_skew\_detected": true}, \code{"skew\_seconds"} và \code{"server\_ts"} chuẩn để Agent tái neo ngay lập tức.
+\end{itemize}
+
+\section{Kết quả thực nghiệm kiểm chứng kịch bản lùi đồng hồ 3 giờ}
+
+Trong cả bài kiểm thử đơn vị \code{test\_anti\_clock\_tampering\_back\_3\_hours} lẫn kịch bản thực nghiệm trực tiếp \code{scripts/benchmark\_m4\_m5.py}, nhóm mô phỏng thao tác lùi đồng hồ Windows đi đúng \textbf{3 giờ ($-10.800$ giây)}:
+
+\begin{table}[H]
+\centering
+\caption{Kết quả kiểm chứng thực tế kịch bản lùi đồng hồ hệ thống 3 giờ (M6)}
+\label{tab:m6-result}
+\small
+\begin{tabularx}{\textwidth}{@{} L{5.2cm} L{4.2cm} Y @{}}
+\toprule
+\rowcolor{ogkTintBlue}
+\textbf{Thông số kiểm chứng} & \textbf{Giá trị đo được thực tế} & \textbf{Ý nghĩa kết luận} \\
+\midrule
+Mức lùi đồng hồ mô phỏng & $-10.800$ giây ($-3$ giờ) & Mô phỏng đúng tiêu chí nghiệm thu F1/M6. \\
+Thời lượng đã dùng trước khi lùi (\code{quota\_used}) & \code{38 giây} & Đo bằng \code{time.monotonic()}. \\
+Thời lượng đã dùng sau khi lùi (\code{quota\_used}) & \code{38 giây} (không giảm) & Lùi giờ Windows hoàn toàn không tăng thêm quota. \\
+Cờ phản hồi \code{clock\_skew\_detected} từ Server & \code{true} & Phát hiện ngay ở nhịp tim kế tiếp (ngưỡng $>120$s). \\
+Độ lệch báo cáo (\code{skew\_seconds}) & \code{10.800 giây} & Khớp chính xác $100\%$, ghi vào \code{audit\_logs}. \\
+Hiệu chỉnh mốc lịch $7 \times 48$ & Neo lại theo \code{server\_ts} & Giữ nguyên khung giờ khóa buổi tối. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\end{document}

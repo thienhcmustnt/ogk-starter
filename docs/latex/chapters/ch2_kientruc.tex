@@ -1,0 +1,321 @@
+% ============================================================================
+% CHƯƠNG 2: PHÂN TÍCH YÊU CẦU VÀ KIẾN TRÚC HỆ THỐNG
+% ============================================================================
+\chapter{Phân tích yêu cầu và Kiến trúc hệ thống}
+
+\section{Đặc tả yêu cầu chức năng và phi chức năng (F1--F5)}
+
+Dựa trên đề cương đồ án, các yêu cầu của hệ thống OGK được phân nhóm thành năm cụm chức năng F1--F5 và gán mức ưu tiên \badge{ogkNavy}{BẮT BUỘC}, \badge{ogkTeal}{NÊN CÓ} và \badge{ogkBlue}{CÓ THÌ TỐT}. Toàn bộ các hạng mục Bắt buộc và Nên có, cùng một số hạng mục Có thì tốt (như chế độ \textit{Tạm nghỉ 2 giờ của phụ huynh}), đều đã được hiện thực hoàn chỉnh và kiểm thử tự động.
+
+\begin{longtable}{@{} C{1.0cm} C{1.75cm} L{5.4cm} L{5.5cm} @{}}
+\caption{Tổng hợp đặc tả chức năng F1--F5 và tiêu chí nghiệm thu của hệ thống OGK}
+\label{tab:func-spec} \\
+\toprule
+\rowcolor{ogkTintBlue}
+\textbf{Nhóm} & \textbf{Mức độ} & \textbf{Yêu cầu chức năng} & \textbf{Cơ chế hiện thực \& Nghiệm thu} \\
+\midrule
+\endfirsthead
+\multicolumn{4}{r}{\footnotesize\itshape (Tiếp theo Bảng~\ref{tab:func-spec})} \\
+\toprule
+\rowcolor{ogkTintBlue}
+\textbf{Nhóm} & \textbf{Mức độ} & \textbf{Yêu cầu chức năng} & \textbf{Cơ chế hiện thực \& Nghiệm thu} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\footnotesize\itshape (Còn tiếp trang sau)} \\
+\endfoot
+\bottomrule
+\endlastfoot
+
+\multirow{6}{*}{\textbf{F1}} & \badge{ogkNavy}{BẮT BUỘC} & Hạn mức sử dụng ngày thường (90 phút) và cuối tuần (120 phút). & \code{TimeTracker} tự xác định ngày trong tuần theo giờ đồng bộ Server; khóa đúng hạn khi vượt quota. \\
+ & \badge{ogkNavy}{BẮT BUỘC} & Lịch tuần độ phân giải 30 phút (ma trận $7 \times 48$ ô). & Lưới kéo chọn trên Dashboard; ngoài khung giờ cho phép khóa trong $< 5$ giây. \\
+ & \badge{ogkNavy}{BẮT BUỘC} & Đếm thời gian sử dụng thực: ngừng khi khóa màn hình hoặc rảnh $> 5$ phút. & Gọi Win32 API \code{OpenInputDesktop} và \code{GetLastInputInfo}; sai số $\le \pm 30$ giây/giờ. \\
+ & \badge{ogkNavy}{BẮT BUỘC} & Cảnh báo trước 10, 5, 1 phút; khoảng ân hạn 60 giây lưu bài. & Đẩy \code{LocalIPCBlockNotice} sang Tray UI bật thông báo và đếm ngược 60 giây trước khi khóa. \\
+ & \badge{ogkNavy}{BẮT BUỘC} & Chống chỉnh lùi đồng hồ Windows để kéo dài giờ chơi. & Dùng \code{time.monotonic()} kết hợp đối chiếu \code{server\_ts} mỗi heartbeat 60s (ngưỡng $> 120$s). \\
+ & \badge{ogkTeal}{NÊN CÓ} & Ngân sách theo 6 nhóm ứng dụng/danh mục (Học tập mở, Giải trí 45p, Game 30p). & Trường \code{category\_rules} trong Policy và giao diện Tab 3 Dashboard. \\
+\midrule
+\multirow{6}{*}{\textbf{F2}} & \badge{ogkNavy}{BẮT BUỘC} & Chặn ứng dụng theo danh sách + đối chiếu mã băm \code{SHA-256} tệp \code{.exe}. & \code{AppController} tính và cache SHA-256; đổi tên \code{notepad.exe} thành \code{game.exe} vẫn nhận diện đúng. \\
+ & \badge{ogkNavy}{BẮT BUỘC} & Khi chặn: kết thúc tiến trình và bật popup giải thích lý do (NT4). & \code{proc.terminate()/kill()} kèm đẩy \code{LocalIPCBlockNotice} mang \code{reason}, \code{created\_by}. \\
+ & \badge{ogkNavy}{BẮT BUỘC} & Lọc website qua DNS Proxy \code{127.0.0.1:53} \& \code{[::1]:53}, chặn cả subdomain. & Chặn 100\% miền cấm trong bộ kiểm thử và 0 dương tính giả trên 20 miền giáo dục. \\
+ & \badge{ogkNavy}{BẮT BUỘC} & Hạ tầng phân loại 6 nhóm, tối thiểu 200 miền + chính sách mặc định 6--11 tuổi. & 220 miền an toàn chia 6 nhóm + 50 miền kiểm thử trong \code{data/domain\_categories.json}. \\
+ & \badge{ogkNavy}{BẮT BUỘC} & Cưỡng chế SafeSearch cho Google, Bing, DuckDuckGo qua bản ghi DNS. & Ánh xạ \code{CNAME/A/AAAA} sang \code{forcesafesearch.google.com}, \code{strict.bing.com}, \code{safe.duckduckgo.com}. \\
+ & \badge{ogkTeal}{NÊN CÓ} & Đối phó DoH (chặn 5 điểm cuối DoH + trả \code{NXDOMAIN} cho 5 miền canary) \& tự động trỏ DNS card mạng. & Tích hợp trong \code{DNSProxyServer} và \code{WindowsDNSRedirector} (tự động hoàn nguyên khi thoát/thu hồi). \\
+\midrule
+\multirow{5}{*}{\textbf{F3}} & \badge{ogkNavy}{BẮT BUỘC} & Lược đồ sự kiện tối thiểu đúng 7 trường + 9 giá trị \code{type} hợp lệ (NT2). & Kiểm định Pydantic v2 tại \code{TelemetryEventItem}; trả HTTP \code{422} nếu có URL đầy đủ. \\
+ & \badge{ogkNavy}{BẮT BUỘC} & Dashboard phụ huynh: biểu đồ ngày/tuần, Top 10 app/domain, số lượt chặn, yêu cầu trẻ. & Endpoint \code{GET /api/v1/reports/\{child\_id\}/summary} kết hợp biểu đồ Chart.js. \\
+ & \badge{ogkNavy}{BẮT BUỘC} & Màn hình \textit{``Hôm nay em đã dùng gì''} thân thiện cho trẻ (NT1, NT5). & Trang \code{/child-view} trên web và cửa sổ tổng kết cục bộ trên Tray UI. \\
+ & \badge{ogkNavy}{BẮT BUỘC} & Tự động xóa sau 90 ngày + nút \textit{``Xóa toàn bộ dữ liệu của con tôi''} + \code{PRIVACY.md}. & Background worker \code{retention.py}, \code{DELETE /purge} + đẩy \code{PURGE\_CACHE} xuống Agent. \\
+ & \badge{ogkTeal}{NÊN CÓ} & Xuất báo cáo tuần ra định dạng CSV và PDF. & \code{GET /api/v1/reports/\allowbreak \{child\_id\}/export?format=\allowbreak csv|pdf} (dùng \code{reportlab}). \\
+\midrule
+\multirow{5}{*}{\textbf{F4}} & \badge{ogkNavy}{BẮT BUỘC} & Hỗ trợ mô hình dữ liệu $1\text{ phụ huynh} : n\text{ trẻ} : m\text{ thiết bị}$. & Endpoint \code{GET/POST /api/v1/children}, bộ chọn hồ sơ trẻ trên thanh điều hướng Dashboard. \\
+ & \badge{ogkNavy}{BẮT BUỘC} & Cập nhật chính sách hiệu lực $< 60$s; lệnh khẩn hiệu lực $< 5$s. & Kết hợp WebSocket push (\code{SYNC\_POLICY}, \code{LOCK\_NOW}, \code{ADD\_15M}) và Heartbeat 60s dự phòng. \\
+ & \badge{ogkNavy}{BẮT BUỘC} & Chính sách đánh số phiên bản và ký toàn vẹn \code{HMAC-SHA256}. & Ký canonical JSON trên Server; Agent bắt buộc gọi \code{verify\_policy\_signature()} trước khi áp dụng. \\
+ & \badge{ogkNavy}{BẮT BUỘC} & Nhật ký kiểm toán đầy đủ (ai, lúc nào, IP, cũ/mới) và trẻ được xem (NT5). & Bảng \code{audit\_logs}; truy cập bởi cả \code{parent} và \code{child-view}. \\
+ & \badge{ogkTeal}{NÊN CÓ} / \badge{ogkBlue}{TỐT} & Gỡ cài đặt hợp pháp bằng mật khẩu phụ huynh + chế độ \textit{Tạm nghỉ 2 giờ}. & \code{POST /api/v1/auth/verify-uninstall} (ghi log + thu hồi) và lệnh \code{PAUSE\_2H} qua WebSocket. \\
+\midrule
+\multirow{3}{*}{\textbf{F5}} & \badge{ogkNavy}{BẮT BUỘC} & Xác thực Argon2id ($\ge 10$ ký tự, khóa 15p sau 5 lần sai), Cookie bảo mật + CSRF, TLS 1.2+ Cert Pinning. & Hiện thực đầy đủ tại \code{server/app/core/security.py} và \code{server/run\_tls\_server.py}. \\
+ & \badge{ogkNavy}{BẮT BUỘC} & Mã hóa AES-256-GCM, phân quyền 3 vai trò chống IDOR tầng DB, ACL \code{ProgramData}. & Kiểm thử tự động trong \code{test\_security\_auth.py} và \code{test\_local\_store.py}. \\
+ & \badge{ogkNavy}{BẮT BUỘC} & Bảng STRIDE $\ge 8$ mối đe dọa (gồm trẻ tấn công \& stalkerware) + cấm chế độ ẩn. & Trình bày chi tiết trong Chương 4 và \code{docs/THREATMODEL.md}. \\
+\end{longtable}
+
+\section{Kiến trúc tổng thể hệ thống (Client--Server phân tán)}
+
+Hệ thống OGK được phân tách rõ ràng thành \textbf{ba vùng thực thi độc lập} giao tiếp qua các hợp đồng giao diện cố định (\code{contracts/api\_contract.md} và \code{contracts/shared\_schemas.py}): (1) \textbf{Máy tính của trẻ} chạy hai tiến trình tách biệt đặc quyền là Windows Service (\code{LocalSystem}) và Tray UI (\code{Standard User}); (2) \textbf{Máy chủ điều phối OGK-Server} chạy FastAPI trên HTTPS/WSS với cơ sở dữ liệu SQLite WAL; và (3) \textbf{Trình duyệt Web Dashboard} trên điện thoại hoặc máy tính của phụ huynh và trẻ em.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  node distance=0.55cm and 1.0cm,
+  font=\sffamily\footnotesize,
+  box/.style={rectangle, draw=ogkNavy, rounded corners=3pt, fill=white, align=center, minimum width=4.3cm, minimum height=0.85cm, line width=0.7pt},
+  subbox/.style={rectangle, draw=ogkBlue, rounded corners=2pt, fill=ogkLightBg, align=left, text width=4.3cm, inner sep=4.5pt, line width=0.55pt},
+  srvbox/.style={rectangle, draw=ogkTeal, rounded corners=2pt, fill=ogkTintTeal, align=left, text width=4.2cm, inner sep=4.5pt, line width=0.55pt},
+  db/.style={cylinder, shape border rotate=90, draw=ogkNavy, fill=ogkTintBlue, aspect=0.22, minimum width=3.5cm, minimum height=0.95cm, align=center, line width=0.7pt},
+  grp/.style={rectangle, draw=ogkBorder, dashed, rounded corners=4pt, inner sep=8pt, line width=0.8pt},
+  arr/.style={-{Stealth[length=2.3mm]}, line width=0.85pt, draw=ogkNavy},
+  biarr/.style={{Stealth[length=2.2mm]}-{Stealth[length=2.2mm]}, line width=0.85pt, draw=ogkBlue}
+]
+
+% Left Column: Child PC
+\node[box, fill=ogkTintBlue, text width=4.4cm] (browser) {\textbf{Trình duyệt \& Ứng dụng}\\\scriptsize Chrome / Edge / App học tập};
+
+\node[subbox, below=1.05cm of browser] (dns) {\textbf{DNS Proxy Dual-Stack}\\\scriptsize \texttt{127.0.0.1:53} \& \texttt{[::1]:53} (UDP/TCP)\\NT6 $\rightarrow$ DoH Canary $\rightarrow$ Block $\rightarrow$ SafeSearch};
+\node[subbox, below=0.32cm of dns] (app) {\textbf{App Controller \& Time Tracker}\\\scriptsize \texttt{psutil} + SHA-256 \texttt{.exe}; \texttt{time.monotonic()}\\Lịch $7\times 48$, idle $>5$p, ân hạn 60s};
+\node[subbox, below=0.32cm of app] (store) {\textbf{LocalStore SQLite + IPC Server}\\\scriptsize \texttt{C:\textbackslash ProgramData\textbackslash OGK} (ACL SYSTEM/Admin)\\Hàng đợi offline; Local HTTP \texttt{127.0.0.1:47891}};
+
+\begin{scope}[on background layer]
+  \node[grp, draw=ogkNavy, fill=white, inner sep=8pt, fit=(dns)(app)(store),
+    label={[yshift=2pt, font=\sffamily\scriptsize\bfseries\color{ogkNavy}]above:OGK Windows Service (LocalSystem)}] (svc) {};
+\end{scope}
+
+\node[box, fill=ogkTintWarn, draw=ogkWarn, below=0.95cm of svc, text width=4.4cm] (tray) {\textbf{OGK Tray UI (Phiên User --- NT1)}\\\scriptsize Đồng hồ còn lại, Popup NT4, Xin thêm giờ NT3\\Gửi \texttt{/ipc/tray-heartbeat} mỗi 10s};
+
+\begin{scope}[on background layer]
+  \node[grp, draw=ogkMuted, fill=ogkLightBg!40, fit=(browser)(svc)(tray), inner sep=11pt,
+    label={[yshift=3pt, font=\sffamily\footnotesize\bfseries\color{ogkNavy}]above:MÁY TÍNH CỦA TRẺ (Windows 10/11 x64)}] (childpc) {};
+\end{scope}
+
+% Right Column: Server & Web Dashboard
+\node[srvbox, right=3.5cm of dns, yshift=0.35cm] (rest) {\textbf{REST API (\texttt{/api/v1/*})}\\\scriptsize \texttt{/auth}, \texttt{/children}, \texttt{/enroll}, \texttt{/policy}\\\texttt{/heartbeat}, \texttt{/events/batch}, \texttt{/reports}, \texttt{/requests}};
+\node[srvbox, below=0.4cm of rest] (ws) {\textbf{WebSocket Hub \& Retention}\\\scriptsize \texttt{WSS /ws/device/\{id\}} (Lệnh khẩn $<5$s)\\Worker nền tự xóa sự kiện $>90$ ngày};
+\node[db, below=0.5cm of ws] (db) {\textbf{SQLite WAL (12 bảng)}\\\scriptsize AES-256-GCM $\cdot$ AuditLog};
+
+\begin{scope}[on background layer]
+  \node[grp, draw=ogkTeal, fill=white, fit=(rest)(ws)(db), inner sep=9pt,
+    label={[yshift=3pt, font=\sffamily\footnotesize\bfseries\color{ogkTeal}]above:OGK-SERVER (FastAPI + Uvicorn TLS 1.2+)}] (server) {};
+\end{scope}
+
+\node[box, fill=ogkTintBlue, draw=ogkBlue, below=1.05cm of server, text width=4.4cm] (web) {\textbf{Web Dashboard (Mobile / Desktop)}\\\scriptsize Phụ huynh (\texttt{/}): Lịch $7\times 48$, NT4, Duyệt NT3\\Góc trẻ (\texttt{/child-view}): Báo cáo \& Audit NT5};
+
+% Vertical arrows
+\draw[biarr] (browser.south) -- node[right, xshift=2pt, font=\sffamily\scriptsize]{DNS :53 / Quét tiến trình} (svc.north);
+\draw[biarr] (svc.south) -- node[right, xshift=2pt, align=left, font=\sffamily\scriptsize]{HTTP \texttt{127.0.0.1:47891}\\+ \texttt{X-OGK-IPC-Token}} (tray.north);
+\draw[biarr] (rest.south) -- (ws.north);
+\draw[biarr] (ws.south) -- (db.north);
+
+% Cross-network links
+\draw[biarr, draw=ogkNavy, line width=1pt] (svc.east |- rest.west) -- node[above, align=center, font=\sffamily\scriptsize\color{ogkNavy}]{\textbf{HTTPS TLS 1.2+}\\Cert Pinning\\Heartbeat 60s / Batch} (rest.west);
+\draw[biarr, draw=ogkTeal, line width=1pt] (svc.east |- ws.west) -- node[above, align=center, font=\sffamily\scriptsize\color{ogkTeal}]{\textbf{WSS (Full-Duplex)}\\Lệnh khẩn $<5$s / SYNC} (ws.west);
+\draw[biarr, draw=ogkBlue, line width=1pt] (web.north) -- node[right, xshift=2pt, align=left, font=\sffamily\scriptsize\color{ogkBlue}]{HTTPS + Cookie \texttt{HttpOnly}\\+ Header \texttt{X-CSRF-Token}} (server.south);
+
+\end{tikzpicture}%
+}
+\caption{Sơ đồ kiến trúc tổng thể Client--Server phân tán của hệ thống OGK}
+\label{fig:system-arch}
+\end{figure}
+
+\subsection{Phân tách đặc quyền trên máy tính của trẻ (Privilege Separation)}
+
+Một quyết định kiến trúc quan trọng trong OGK là \textbf{tách đôi OGK-Agent thành hai tiến trình chạy dưới hai mức đặc quyền khác nhau}:
+\begin{itemize}
+  \item \textbf{Windows Service (\code{OGKAgentService}, quyền \code{LocalSystem}):} Chạy ở Session 0 (không có giao diện đồ họa vì Windows áp dụng cơ chế \textit{Session 0 Isolation} từ Windows Vista trở đi). Đặc quyền \code{LocalSystem} là cần thiết để lắng nghe cổng đặc quyền UDP/TCP 53, cấu hình DNS card mạng, ghi thư mục \code{C:\textbackslash ProgramData\textbackslash OGK} đã khóa ACL, và kích hoạt cơ chế \textit{Service Control Manager (SCM) Recovery Options} tự khởi động lại dịch vụ nếu bị dừng đột ngột. Tài khoản Windows của trẻ chỉ thuộc nhóm \code{Standard Users}, do đó không thể dừng dịch vụ hay chỉnh sửa tệp cấu hình cục bộ.
+  \item \textbf{Tray UI (\code{main\_tray.py}, quyền phiên người dùng \code{Standard User}):} Chạy trong phiên tương tác (Session 1+) của trẻ để hiển thị biểu tượng khay hệ thống, đếm ngược thời gian, bật hộp thoại giải thích lý do chặn (NT4) và gửi yêu cầu xin thêm giờ (NT3). Hai tiến trình giao tiếp nội bộ qua giao thức Local HTTP tại \code{127.0.0.1:47891} được bảo vệ bằng khóa bí mật ngẫu nhiên \code{X-OGK-IPC-Token} lưu tại \code{C:\textbackslash ProgramData\textbackslash OGK\textbackslash ipc\_token.txt} (quyền Read cho \code{Users}, Write chỉ cho \code{SYSTEM/Administrators}).
+\end{itemize}
+
+\section{Thiết kế cơ sở dữ liệu quan hệ (12 bảng trên SQLite WAL)}
+
+Cơ sở dữ liệu máy chủ đặt tại \code{server/ogk.db}, định nghĩa bằng SQLAlchemy 2.0 ORM trong \code{server/app/models/domain.py} và cấu hình hai chỉ thị quan trọng mỗi khi mở kết nối (\code{server/app/core/database.py}):
+\begin{itemize}
+  \item \code{PRAGMA journal\_mode=WAL;} --- Cho phép đọc đồng thời từ Dashboard và ghi đồng thời từ hàng loạt heartbeat/batch events của nhiều máy trẻ mà không bị khóa đọc--ghi (database locked).
+  \item \code{PRAGMA foreign\_keys=ON;} --- Cưỡng chế toàn vẹn tham chiếu và hỗ trợ xóa lan truyền (\code{ON DELETE CASCADE}) khi gỡ hồ sơ.
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  tbl/.style={rectangle split, rectangle split parts=2, draw=ogkNavy, rounded corners=2pt, align=left, minimum width=3.15cm, line width=0.65pt,
+    rectangle split part fill={ogkTintBlue, white}},
+  rel/.style={-{Stealth[length=2mm]}, draw=ogkBlue, line width=0.7pt}
+]
+
+\node[tbl] (users) {\textbf{users}
+  \nodepart{second}
+  \underline{id}, email, role\\
+  password\_hash (Argon2id)\\
+  linked\_child\_id, locked\_until};
+
+\node[tbl, right=0.85cm of users] (children) {\textbf{children}
+  \nodepart{second}
+  \underline{id}, parent\_id (FK)\\
+  display\_name, age\_group\\
+  created\_at};
+
+\node[tbl, right=0.85cm of children] (devices) {\textbf{devices}
+  \nodepart{second}
+  \underline{id}, child\_id (FK)\\
+  hmac\_secret\_enc (AES-GCM)\\
+  refresh\_token\_hash, revoked\_at};
+
+\node[tbl, below=0.75cm of users] (sessions) {\textbf{user\_sessions}
+  \nodepart{second}
+  \underline{id}, user\_id (FK)\\
+  token\_hash, csrf\_token\\
+  expires\_at, revoked\_at};
+
+\node[tbl, below=0.75cm of children] (policies) {\textbf{policies}
+  \nodepart{second}
+  \underline{id}, child\_id (FK, UQ)\\
+  version, config\_json\\
+  signature (HMAC-SHA256)};
+
+\node[tbl, below=0.75cm of devices] (cmds) {\textbf{pending\_commands}
+  \nodepart{second}
+  \underline{id}, device\_id (FK)\\
+  command, payload\_json\\
+  delivered\_at, acked\_at};
+
+\node[tbl, below=0.75cm of sessions] (pairing) {\textbf{pairing\_codes}
+  \nodepart{second}
+  \underline{id}, code (8 chars)\\
+  child\_id (FK), expires\_at\\
+  used\_at};
+
+\node[tbl, below=0.75cm of policies] (events) {\textbf{events (NT2)}
+  \nodepart{second}
+  \underline{id}, idempotency\_key (UQ)\\
+  ts, device\_id, child\_id\\
+  type, subject, duration\_sec};
+
+\node[tbl, below=0.75cm of cmds] (reqs) {\textbf{child\_requests (NT3)}
+  \nodepart{second}
+  \underline{id}, child\_id, device\_id\\
+  request\_type, subject\\
+  status, parent\_response};
+
+\node[tbl, below=0.7cm of pairing] (audit) {\textbf{audit\_logs (NT5)}
+  \nodepart{second}
+  \underline{id}, child\_id, actor\_label\\
+  action, ip\_address\\
+  old\_value\_json, new\_value\_json};
+
+\node[tbl, below=0.7cm of events] (revoked) {\textbf{revoked\_tokens}
+  \nodepart{second}
+  \underline{id}, jti (UQ), device\_id\\
+  reason, revoked\_at};
+
+\node[tbl, below=0.7cm of reqs] (domcat) {\textbf{domain\_categories}
+  \nodepart{second}
+  \underline{id}, domain (236 mục)\\
+  category (6 nhóm)\\
+  is\_doh\_*, is\_emergency};
+
+% Relationships
+\draw[rel] (users.east) -- node[above, font=\sffamily\tiny]{1:n} (children.west);
+\draw[rel] (children.east) -- node[above, font=\sffamily\tiny]{1:m} (devices.west);
+\draw[rel] (users.south) -- node[right, font=\sffamily\tiny]{1:n} (sessions.north);
+\draw[rel] (children.south) -- node[right, font=\sffamily\tiny]{1:1} (policies.north);
+\draw[rel] (devices.south) -- node[right, font=\sffamily\tiny]{1:n} (cmds.north);
+\draw[rel] (children.south west) -- (pairing.north east);
+\draw[rel] (policies.south) -- node[right, font=\sffamily\tiny]{policy\_id} (events.north);
+\draw[rel] (devices.south west) -- (events.north east);
+\draw[rel] (cmds.south) -- (reqs.north);
+\draw[rel] (pairing.south) -- (audit.north);
+
+\end{tikzpicture}
+\caption{Lược đồ cơ sở dữ liệu 12 bảng của OGK-Server hỗ trợ mô hình $1\text{ phụ huynh} : n\text{ trẻ} : m\text{ thiết bị}$}
+\label{fig:erd}
+\end{figure}
+
+Cấu trúc 12 bảng trên bảo đảm hai nguyên tắc thiết kế then chốt:
+\begin{enumerate}
+  \item \textbf{Mô hình đa trẻ --- đa thiết bị ($1:n:m$):} Một phụ huynh (\code{users}) có thể quản lý nhiều hồ sơ trẻ (\code{children}), mỗi trẻ có một chính sách hiện hành (\code{policies}) và có thể gắn nhiều máy tính Windows (\code{devices}) cùng lúc. Tài khoản \code{child-view} được ràng buộc cứng với đúng một \code{linked\_child\_id}.
+  \item \textbf{Không lưu dữ liệu nhạy cảm dạng bản rõ:} Mật khẩu người dùng lưu dạng băm \code{Argon2id}; \code{refresh\_token} và \code{ogk\_session} chỉ lưu mã băm \code{SHA-256}; khóa bí mật \code{hmac\_secret} riêng của từng thiết bị được mã hóa bằng \code{AES-256-GCM} (\code{hmac\_secret\_enc}) trước khi ghi đĩa.
+\end{enumerate}
+
+\section{Đặc tả vòng đời và giao thức truyền thông}
+
+Để cả ba thành viên phát triển độc lập không lệch giao diện lập trình, toàn bộ luồng truyền thông được chuẩn hóa thành năm giao thức cốt lõi trong \code{contracts/api\_contract.md}.
+
+\subsection{Giao thức ghép đôi thiết bị (Enrollment --- Nghị định 13/2023)}
+
+Quy trình ghép đôi diễn ra đúng một lần khi cài đặt Agent lên máy trẻ, đồng thời đóng vai trò xác nhận sự đồng ý của phụ huynh theo Nghị định 13/2023/NĐ-CP:
+\begin{enumerate}
+  \item Phụ huynh đăng nhập Dashboard, chọn hồ sơ trẻ và gọi \code{POST /api/v1/enroll/code} (kèm header \code{X-CSRF-Token}). Server sinh ngẫu nhiên mã 8 ký tự dễ đọc (loại bỏ ký tự dễ nhầm như \code{0/O}, \code{1/I}) có hiệu lực \textbf{10 phút}, chỉ dùng một lần, đồng thời trả kèm chuỗi băm \code{cert\_pin\_sha256} để hỗ trợ lệnh cài đặt tự động.
+  \item Trên máy trẻ (CMD/PowerShell quyền Administrator), Agent chạy lệnh ghép đôi có kiểm tra Certificate Pinning trước khi gửi \code{POST /api/v1/enroll/device} mang theo \code{code}, \code{device\_name}, \code{device\_fingerprint} (băm SHA-256 thông tin phần cứng) và \code{os\_version}.
+  \item Server kiểm tra mã chưa dùng và còn hạn, đánh dấu \code{used\_at}, sinh cặp \code{access\_token} (JWT hạn \textbf{15 phút}), \code{refresh\_token} (opaque token hạn \textbf{30 ngày}) và \code{hmac\_secret} (32 byte ngẫu nhiên riêng cho thiết bị, lưu mã hóa AES-256-GCM trong DB), ghi \code{DEVICE\_ENROLLED} vào \code{audit\_logs} và trả về cho Agent lưu vào \code{C:\textbackslash ProgramData\textbackslash OGK\textbackslash agent\_cache.db}.
+\end{enumerate}
+
+\subsection{Giao thức đồng bộ chính sách có chữ ký HMAC-SHA256}
+
+Khi phụ huynh lưu thay đổi qua \code{PUT /api/v1/policy/\{child\_id\}}, Server thực hiện tuần tự: (i) kiểm tra Anti-IDOR và CSRF; (ii) kiểm định NT4 (bắt buộc có \code{reason}, \code{created\_by}) và NT6 (từ chối chặn miền khẩn cấp); (iii) tăng \code{version += 1}, tuần tự hóa payload theo chuẩn \textbf{Canonical JSON} (\code{sort\_keys=True, separators=(',',':'), ensure\_ascii=False}) và ký \code{HMAC-SHA256}; (iv) ghi \code{audit\_logs} (giá trị cũ/mới, IP); và (v) phát tín hiệu \code{SYNC\_POLICY} qua WebSocket xuống toàn bộ thiết bị đang kết nối của trẻ.
+
+Khi Agent gọi \code{GET /api/v1/policy/\{child\_id\}} bằng Device Bearer Token, Server ký lại phong bì \code{SignedPolicyEnvelope} bằng khóa \code{hmac\_secret} riêng của đúng thiết bị đó (giải mã từ \code{hmac\_secret\_enc}). Agent gọi hàm dùng chung \code{verify\_policy\_signature()} trong \code{contracts/shared\_schemas.py} (so sánh hằng thời gian bằng \code{hmac.compare\_digest}). Nếu chữ ký không khớp do bị can thiệp cục bộ hoặc giả mạo trên đường truyền, Agent \textbf{từ chối áp dụng} và giữ nguyên bản chính sách hợp lệ trước đó.
+
+\subsection{Giao thức Nhịp tim 60 giây (Heartbeat) và Lệnh khẩn WebSocket ($<5$ giây)}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  actor/.style={rectangle, draw=ogkNavy, fill=ogkTintBlue, rounded corners=2pt, minimum width=2.8cm, minimum height=0.65cm, align=center, font=\sffamily\scriptsize\bfseries},
+  msg/.style={-{Stealth[length=2.2mm]}, draw=ogkNavy, line width=0.75pt},
+  rmsg/.style={-{Stealth[length=2.2mm]}, dashed, draw=ogkTeal, line width=0.75pt},
+  note/.style={rectangle, draw=ogkWarn, fill=ogkTintWarn, rounded corners=2pt, align=left, font=\sffamily\tiny, inner sep=3pt}
+]
+
+\node[actor] (p) at (0,0) {Dashboard Phụ huynh};
+\node[actor] (s) at (5.2,0) {OGK-Server (HTTPS/WSS)};
+\node[actor] (a) at (10.4,0) {OGK-Agent (Máy trẻ)};
+
+% Lifelines
+\draw[dashed, ogkBorder, line width=0.7pt] (0,-0.35) -- (0,-7.0);
+\draw[dashed, ogkBorder, line width=0.7pt] (5.2,-0.35) -- (5.2,-7.0);
+\draw[dashed, ogkBorder, line width=0.7pt] (10.4,-0.35) -- (10.4,-7.0);
+
+% Heartbeat
+\draw[msg] (10.4,-1.0) -- node[above]{\code{POST /api/v1/heartbeat} (mỗi 60s: \code{device\_ts}, \code{ver}, \code{tray\_visible})} (5.2,-1.0);
+\draw[rmsg] (5.2,-1.7) -- node[above]{\code{200 OK}: \code{server\_ts}, \code{clock\_skew}, \code{latest\_ver}, \code{pending\_commands}} (10.4,-1.7);
+
+% Policy Update
+\draw[msg] (0,-2.5) -- node[above]{\code{PUT /api/v1/policy/1} (+ \code{X-CSRF-Token})} (5.2,-2.5);
+\node[note] at (5.2,-3.05) {Tăng \code{version}, ký HMAC-SHA256, ghi \code{audit\_logs}};
+\draw[msg, draw=ogkTeal] (5.2,-3.95) -- node[above, color=ogkTeal]{\textbf{WSS Push}: \code{\{command: "SYNC\_POLICY"\}} ($<1$s)} (10.4,-3.95);
+\draw[msg] (10.4,-4.65) -- node[above]{\code{GET /api/v1/policy/1} $\rightarrow$ \code{verify\_policy\_signature()}} (5.2,-4.65);
+
+% Emergency Command
+\draw[msg, draw=ogkDanger] (0,-5.4) -- node[above, color=ogkDanger]{\code{POST /api/v1/commands/\{id\}} (\code{LOCK\_NOW} / \code{ADD\_15M})} (5.2,-5.4);
+\draw[msg, draw=ogkDanger] (5.2,-6.05) -- node[above, color=ogkDanger]{\textbf{WSS Push}: \code{\{type: "COMMAND", command: "LOCK\_NOW"\}}} (10.4,-6.05);
+\draw[rmsg] (10.4,-6.7) -- node[above]{\textbf{WSS ACK}: \code{\{type: "ACK", status: "executed"\}} (tổng độ trễ $<5$s)} (5.2,-6.7);
+
+\end{tikzpicture}
+\caption{Biểu đồ tuần tự giao thức Heartbeat 60 giây, đồng bộ Policy HMAC và lệnh khẩn qua WebSocket}
+\label{fig:seq-protocol}
+\end{figure}
+
+Sự kết hợp giữa \textbf{WebSocket song công toàn phần} (\code{WSS /ws/device/\{device\_id\}}) và \textbf{Heartbeat định kỳ 60 giây} tạo thành cơ chế truyền lệnh hai lớp có độ tin cậy cao: trong điều kiện mạng bình thường, mọi lệnh khẩn (\code{LOCK\_NOW}, \code{UNLOCK\_NOW}, \code{ADD\_15M}, \code{PAUSE\_2H}, \code{PURGE\_CACHE}, \code{REVOKED}) đều đến máy trẻ trong dưới 1 giây qua WebSocket; nếu kết nối WebSocket tạm thời gián đoạn, lệnh vẫn được lưu bền vững trong bảng \code{pending\_commands} và tự động giao ngay ở nhịp tim 60 giây kế tiếp mà không bao giờ thất lạc.
+
+\subsection{Chế độ ngoại tuyến, khóa chống trùng và quyết định chính sách hết hạn ($N=7$ ngày)}
+
+Khi máy tính của trẻ mất kết nối Internet hoặc máy chủ tạm ngừng bảo trì:
+\begin{enumerate}
+  \item \textbf{Thực thi từ bộ đệm cục bộ:} Agent tiếp tục nạp bản sao chính sách gần nhất từ SQLite cục bộ (sau khi kiểm tra lại chữ ký \code{HMAC-SHA256}), giữ nguyên lọc DNS, lọc ứng dụng và đếm giờ bằng \code{time.monotonic()}.
+  \item \textbf{Hàng đợi chống trùng (\code{idempotency\_key}):} Mỗi sự kiện phát sinh được gán một khóa duy nhất \code{idempotency\_key} và ghi vào bảng \code{event\_queue}. Khi có mạng trở lại, Agent đồng bộ theo lô qua \code{POST /api/v1/events/batch}. Nhờ ràng buộc \code{UNIQUE(idempotency\_key)} trên bảng \code{events} phía Server, việc gửi lại gói tin khi mạng chập chờn không bao giờ làm cộng đúp thời lượng sử dụng của trẻ.
+  \item \textbf{Bảo vệ quyết định chính sách hết hạn ngoại tuyến (\code{offline\_expiry\_days = 7}):} Đề cương yêu cầu nhóm phải lựa chọn và bảo vệ cơ chế \textit{fail-open} hay \textit{fail-closed} sau $N$ ngày mất kết nối. Nhóm quyết định chọn cơ chế lai cân bằng \textbf{\code{fail\_open\_with\_education\_only}} với ngưỡng $N = 7$ ngày:
+  \begin{itemize}
+    \item \textit{Tại sao không chọn fail-closed tuyệt đối?} Nếu máy trẻ mất kết nối máy chủ trong chuyến công tác/về quê của gia đình quá 7 ngày, việc khóa cứng toàn bộ máy sẽ làm gián đoạn việc học bài và tra cứu tài liệu chính đáng của trẻ.
+    \item \textit{Tại sao không chọn fail-open tuyệt đối?} Nếu tự động tắt hoàn toàn bộ lọc sau 7 ngày, trẻ có thể cố tình rút dây mạng/tắt đồng bộ với máy chủ để chờ hết hạn nhằm vượt rào truy cập nội dung không phù hợp.
+    \item \textit{Ưu điểm của \code{fail\_open\_with\_education\_only}:} Sau 7 ngày ngoại tuyến, hệ thống bảo đảm mở hoàn toàn nhóm giáo dục (\code{education}) và danh sách khẩn cấp NT6 để không cản trở học tập, trong khi vẫn duy trì danh sách chặn nội dung không phù hợp lứa tuổi và mạng xã hội từ bản cache đã kiểm chứng chữ ký HMAC.
+  \end{itemize}
+\end{enumerate}

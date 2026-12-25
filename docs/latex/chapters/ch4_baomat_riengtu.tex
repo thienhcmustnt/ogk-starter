@@ -1,0 +1,133 @@
+% ============================================================================
+% CHƯƠNG 4: BẢO MẬT, QUYỀN RIÊNG TƯ VÀ MÔ HÌNH MỐI ĐE DỌA
+% ============================================================================
+\chapter{Bảo mật, Quyền riêng tư và Mô hình mối đe dọa}
+
+\section{Kiến trúc bảo mật phòng thủ theo chiều sâu (Defense in Depth)}
+
+Vì OGK xử lý dữ liệu sử dụng máy tính của trẻ em đồng thời đối diện với hai nhóm rủi ro đặc thù --- \textit{chính trẻ tìm cách vượt rào trên máy tính cục bộ} và \textit{nguy cơ kẻ xấu lạm dụng hệ thống làm stalkerware} --- nhóm áp dụng chiến lược phòng thủ nhiều lớp xuyên suốt từ tầng mật mã, tầng vận chuyển, tầng ứng dụng đến tầng hệ điều hành:
+
+\begin{enumerate}
+  \item \textbf{Xác thực mạnh chống dò mật khẩu (\code{server/app/api/auth.py}):} Bắt buộc mật khẩu dài tối thiểu 10 ký tự, băm bằng \textbf{Argon2id} (\code{memory\_cost = 64 MiB}, \code{time\_cost = 2}, \code{parallelism = 2}, muối ngẫu nhiên 16 byte) kháng cả tấn công GPU lẫn side-channel. Nếu nhập sai 5 lần liên tiếp, tài khoản bị khóa tạm thời \textbf{15 phút} (trả mã HTTP \code{423 Locked}), kết hợp bộ giới hạn tần suất cửa sổ trượt theo địa chỉ IP (\code{SlidingWindowRateLimiter}).
+  \item \textbf{Quản trị phiên làm việc \& chống CSRF:} Cookie phiên \code{ogk\_session} được gán đồng thời ba cờ bảo vệ \code{HttpOnly} (chặn JavaScript đọc trộm khi có XSS), \code{Secure} (chỉ truyền qua HTTPS khi chạy TLS), và \code{SameSite=Lax}, thời hạn 12 giờ. Bản băm SHA-256 của phiên lưu trong bảng \code{user\_sessions} nên thao tác đăng xuất hủy hiệu lực phiên ngay lập tức phía máy chủ (server-side revocation). Mọi yêu cầu ghi (\code{POST}, \code{PUT}, \code{PATCH}, \code{DELETE}) đều bắt buộc mang header \code{X-CSRF-Token} khớp phiên bằng phép so sánh hằng thời gian \code{hmac.compare\_digest()}.
+  \item \textbf{Phân quyền 3 vai trò và chống IDOR ở tầng truy vấn:} Hệ thống định nghĩa ba vai trò \code{parent}, \code{child-view} và \code{admin}. Thay vì chỉ ẩn nút trên giao diện, mọi endpoint nhận \code{child\_id} hoặc \code{device\_id} đều đi qua hai hàm phụ thuộc \code{get\_authorized\_child()} và \code{get\_authorized\_device()} trong \code{server/app/core/security.py}, truy vấn thẳng điều kiện \code{child.parent\_id == current\_user.id} (đối với phụ huynh) hoặc \code{child.id == current\_user.linked\_child\_id} (đối với tài khoản trẻ). Mọi truy cập chéo giữa hai phụ huynh đều bị chặn bằng mã HTTP \code{403 Forbidden}.
+  \item \textbf{Bảo mật kênh truyền và định danh thiết bị:} Toàn bộ kết nối Agent $\leftrightarrow$ Server chạy trên \textbf{TLS 1.2+} kèm cơ chế \textbf{Certificate Pinning} (đối chiếu SHA-256 DER của chứng chỉ máy chủ). Mỗi thiết bị nhận một JWT truy cập ngắn hạn (\textbf{15 phút}, mang định danh duy nhất \code{jti}) và một \code{refresh\_token} (30 ngày, chỉ lưu bản băm SHA-256 trên Server). Khi phụ huynh thu hồi thiết bị, mã \code{jti} lập tức được nạp vào bảng \code{revoked\_tokens} và gửi tín hiệu \code{REVOKED} qua WebSocket.
+  \item \textbf{Bảo vệ dữ liệu tại nơi lưu trữ (Data at Rest):} Khóa bí mật \code{hmac\_secret} của từng thiết bị được mã hóa bằng \textbf{AES-256-GCM} (nonce ngẫu nhiên 12 byte + thẻ xác thực 16 byte chống chỉnh sửa bản mã) trước khi lưu vào cột \code{devices.hmac\_secret\_enc}; khóa chủ AES lấy từ biến môi trường \code{OGK\_AES\_KEY}, không mã hóa cứng khóa sản xuất trong mã nguồn. Trên máy trẻ, thư mục \code{C:\textbackslash ProgramData\textbackslash OGK} đặt ACL chỉ \code{SYSTEM} và \code{Administrators} có quyền ghi.
+\end{enumerate}
+
+\section{Phạm vi sử dụng hợp pháp và cơ chế chống lạm dụng Stalkerware}
+
+\begin{ogkbox}[Tuyên bố phạm vi sử dụng hợp pháp (Anti-Abuse Statement)]
+Hệ thống OGK được thiết kế \textbf{duy nhất} cho mục đích cha mẹ hoặc người giám hộ hợp pháp đồng hành quản lý việc sử dụng máy tính của trẻ em dưới 16 tuổi một cách công khai, có trao đổi và tôn trọng quyền riêng tư. Hệ thống \textbf{nghiêm cấm} việc cài đặt bí mật nhằm theo dõi vợ/chồng, nhân viên hay bất kỳ người trưởng thành nào (stalkerware). Bốn hàng rào kỹ thuật sau được khóa cứng để chống lạm dụng:
+\begin{enumerate}
+  \item \textbf{Cấm chế độ ẩn (NT1):} Không cung cấp cờ ẩn biểu tượng khay hệ thống; nếu Tray UI mất nhịp tim quá 30 giây, Windows Service tự động ngừng lọc ngầm và phát cảnh báo \code{NT1\_TRAY\_NOT\_VISIBLE\_ALERT}.
+  \item \textbf{Kiểm định tối thiểu dữ liệu (NT2):} Từ chối HTTP \code{422} mọi dữ liệu chứa URL chi tiết, đường dẫn tệp, tiêu đề cửa sổ; tuyệt đối không có tính năng keylogger hay chụp màn hình.
+  \item \textbf{Minh bạch hai chiều (NT5):} Người dùng trên máy (vai trò \code{child-view}) xem được toàn bộ báo cáo sử dụng và lịch sử thay đổi luật (\code{audit\_logs}).
+  \item \textbf{Tự do tiếp cận đường dây cứu hộ (NT6):} Tổng đài 111 và các dịch vụ khẩn cấp luôn mở vĩnh viễn.
+\end{enumerate}
+\end{ogkbox}
+
+\section{Mô hình mối đe dọa STRIDE (9 mối đe dọa trọng yếu)}
+
+Đáp ứng yêu cầu F5 (tối thiểu 8 mối đe dọa STRIDE, bắt buộc gồm kịch bản \textit{chính trẻ là người tấn công} và kịch bản \textit{lạm dụng làm stalkerware}), Bảng~\ref{tab:stride} phân tích 9 mối đe dọa trọng yếu đối chiếu trực tiếp với tệp mã nguồn hiện thực của hệ thống OGK.
+
+\begin{longtable}{@{} C{0.6cm} L{1.85cm} L{3.45cm} C{1.45cm} L{3.95cm} L{2.3cm} @{}}
+\caption{Bảng phân tích mô hình mối đe dọa STRIDE cho hệ thống OGK (9 mối đe dọa)}
+\label{tab:stride} \\
+\toprule
+\rowcolor{ogkTintBlue}
+\textbf{\#} & \textbf{Loại STRIDE} & \textbf{Kịch bản mối đe dọa} & \textbf{Tác nhân} & \textbf{Biện pháp giảm thiểu trong mã nguồn OGK} & \textbf{Giới hạn còn lại} \\
+\midrule
+\endfirsthead
+\multicolumn{6}{r}{\footnotesize\itshape (Tiếp theo Bảng~\ref{tab:stride})} \\
+\toprule
+\rowcolor{ogkTintBlue}
+\textbf{\#} & \textbf{Loại STRIDE} & \textbf{Kịch bản mối đe dọa} & \textbf{Tác nhân} & \textbf{Biện pháp giảm thiểu trong mã nguồn OGK} & \textbf{Giới hạn còn lại} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{6}{r}{\footnotesize\itshape (Còn tiếp trang sau)} \\
+\endfoot
+\bottomrule
+\endlastfoot
+
+\textbf{T1} & \textbf{Spoofing} & Dò mật khẩu phụ huynh trên trang đăng nhập Web Dashboard. & Bên ngoài / Trẻ & Băm \code{Argon2id} (64 MiB), mật khẩu $\ge 10$ ký tự, khóa tạm 15 phút sau 5 lần sai (\code{auth.py}), giới hạn tần suất theo IP. & Có thể bổ sung TOTP 2FA ở phiên bản mở rộng. \\
+\addlinespace[3pt]
+\textbf{T2} & \textbf{Tampering} & \textit{Chính trẻ} hoặc kẻ MITM trong mạng LAN sửa gói \code{Policy} hoặc sửa SQLite cục bộ để tự tăng giờ chơi. & Trẻ / MITM LAN & TLS 1.2+ kèm \textbf{Certificate Pinning}; mọi Policy ký \textbf{HMAC-SHA256} (\code{verify\_policy\_\allowbreak signature()}); thư mục \code{ProgramData\textbackslash OGK} đặt ACL chỉ \code{SYSTEM/Admin} ghi. & Nếu trẻ có quyền Administrator cục bộ thì có thể thay đổi ACL/dịch vụ. \\
+\addlinespace[3pt]
+\textbf{T3} & \textbf{Tampering} & \textit{Chính trẻ} lùi đồng hồ hệ thống Windows 3 giờ để kéo dài hạn mức sử dụng. & Trẻ & Đếm thời gian độc quyền bằng \code{time.monotonic()} (\code{time\_tracker.py}); heartbeat 60s đối chiếu $|\Delta t| > 120$s ghi \code{CLOCK\_SKEW\_DETECTED} (\code{heartbeat.py}). & Đã triệt tiêu hoàn toàn trên Windows đang chạy. \\
+\addlinespace[3pt]
+\textbf{T4} & \textbf{Repudiation} & Tranh cãi về việc phụ huynh âm thầm thay đổi luật chặn hoặc xóa nhật ký. & Phụ huynh / Nội bộ & Mọi thao tác sửa Policy, lệnh khẩn, duyệt yêu cầu đều ghi \code{audit\_logs} (ai, lúc nào, IP, giá trị cũ/mới) và trẻ xem được (NT5). & Không cho phép sửa/xóa riêng lẻ dòng nhật ký. \\
+\addlinespace[3pt]
+\textbf{T5} & \textbf{Info. Disclosure (IDOR)} & Phụ huynh A thay đổi tham số \code{child\_id} / \code{device\_id} trong URL API để xem báo cáo hoặc khóa máy con của Phụ huynh B. & Người dùng ác ý & Kiểm tra sở hữu tầng DB query qua \code{get\_authorized\_child} và \code{get\_authorized\_device} (\code{security.py}); kiểm thử tự động mã \code{403}. & Không phụ thuộc vào việc ẩn giao diện. \\
+\addlinespace[3pt]
+\textbf{T6} & \textbf{Info. Disclosure (Privacy)} & Lỗi phần mềm hoặc sửa Agent gửi URL đầy đủ, từ khóa tìm kiếm, tiêu đề cửa sổ về Server. & Lỗi / Sửa Agent & Kiểm định NT2 tại \code{TelemetryEventItem} từ chối HTTP \code{422}; mã hóa bí mật lưu trữ bằng \code{AES-256-GCM}; tự xóa dữ liệu $>90$ ngày. & Phụ thuộc bảo vệ khóa môi trường \code{OGK\_AES\_KEY}. \\
+\addlinespace[3pt]
+\textbf{T7} & \textbf{DoS / Bypass} & \textit{Chính trẻ} đổi tên \code{game.exe} thành \code{notepad.exe}, bật DoH trong trình duyệt hoặc cố tắt tiến trình Agent. & Trẻ & Đối chiếu \textbf{SHA-256} tệp \code{.exe}; Service \code{LocalSystem} kèm SCM Recovery; chặn 5 DoH endpoints \& trả \code{NXDOMAIN} cho 5 DoH canary. & VPN cổng 443 hoặc boot USB nằm ngoài phạm vi DNS proxy (chi tiết M3). \\
+\addlinespace[3pt]
+\textbf{T8} & \textbf{Elevation / CSRF} & Trang web độc hại kích hoạt trình duyệt phụ huynh gửi lệnh \code{DELETE /purge} hoặc \code{PUT /policy} trái phép. & Website độc hại & Cookie \code{HttpOnly}, \code{Secure}, \code{SameSite=Lax}; hủy phiên server-side khi logout; bắt buộc header \code{X-CSRF-Token} trên mọi yêu cầu ghi. & Đạt chuẩn phòng thủ CSRF hiện đại. \\
+\addlinespace[3pt]
+\textbf{T9} & \textbf{Abuse (Stalkerware)} & Kẻ xấu lợi dụng OGK để cài ẩn theo dõi vợ/chồng hoặc người trưởng thành trái phép. & Kẻ lạm dụng & Cấm chế độ ẩn (NT1): Tray UI bắt buộc hiện \& gửi \code{/ipc/tray-heartbeat} 10s/lần; vắng $>30$s Service tự dừng \& báo \code{NT1\_TRAY\_NOT\_\allowbreak VISIBLE\_ALERT}; minh bạch NT5. & Quy trình cài đặt hiển thị thông báo công khai. \\
+\end{longtable}
+
+\section{Kiểm chứng theo chuẩn OWASP ASVS cấp cơ bản}
+
+Bảng~\ref{tab:asvs} đối chiếu sáu miền kiểm soát trọng yếu của tiêu chuẩn OWASP ASVS 4.0 (Level 1) với hiện thực và bài kiểm thử tự động trong OGK.
+
+\begin{table}[htbp]
+\centering
+\caption{Checklist đối chiếu chuẩn bảo mật OWASP ASVS (Cấp cơ bản) trong OGK}
+\label{tab:asvs}
+\small
+\begin{tabularx}{\textwidth}{@{} L{3.0cm} Y C{2.2cm} @{}}
+\toprule
+\rowcolor{ogkTintBlue}
+\textbf{Miền ASVS} & \textbf{Biện pháp kiểm soát đã hiện thực và kiểm chứng} & \textbf{Trạng thái} \\
+\midrule
+\textbf{V2 --- Authentication} & Băm mật khẩu Argon2id (64 MiB), độ dài tối thiểu 10 ký tự, khóa tạm 15 phút sau 5 lần sai, giới hạn tốc độ theo IP. & \badge{ogkTeal}{ĐẠT (Test)} \\
+\textbf{V3 --- Session Mgmt.} & Cookie \code{HttpOnly}, \code{Secure} (TLS), \code{SameSite=Lax}, hạn 12 giờ, hủy phiên server-side, chống CSRF bằng \code{X-CSRF-Token}. & \badge{ogkTeal}{ĐẠT (Test)} \\
+\textbf{V4 --- Access Control} & RBAC 3 vai trò (\code{parent}, \code{child-view}, \code{admin}), kiểm tra sở hữu tại tầng truy vấn DB chống IDOR (\code{test\_anti\_idor\_between\_two\_parents}). & \badge{ogkTeal}{ĐẠT (Test)} \\
+\textbf{V5 --- Validation} & Pydantic v2 strict validation, bộ kiểm định NT2 chặn full URL (\code{422}), khóa cứng danh sách NT6 bất biến, chống SQL Injection qua SQLAlchemy ORM. & \badge{ogkTeal}{ĐẠT (Test)} \\
+\textbf{V6 --- Cryptography} & TLS 1.2+ kèm Cert Pinning SHA-256, AES-256-GCM cho bí mật lưu trữ, HMAC-SHA256 canonical JSON cho Policy, SHA-256 cho token hashes. & \badge{ogkTeal}{ĐẠT (Test)} \\
+\textbf{V7 --- Logging/Audit} & Bảng \code{audit\_logs} ghi nhận ai/lúc nào/IP/giá trị cũ--mới, không ghi log mật khẩu hay token, tự động xóa sau 90 ngày. & \badge{ogkTeal}{ĐẠT (Test)} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Chính sách quyền riêng tư và tối thiểu hóa dữ liệu (\code{PRIVACY.md})}
+
+Mọi trường dữ liệu tồn tại trong lược đồ cơ sở dữ liệu OGK đều phải giải thích được mục đích duy nhất theo nguyên tắc NT2 và Nghị định 13/2023/NĐ-CP; mọi trường không giải thích được mục đích đều đã bị loại bỏ.
+
+\begin{table}[htbp]
+\centering
+\caption{Bảng kiểm soát vòng đời từng trường dữ liệu theo nguyên tắc NT2 (\code{docs/PRIVACY.md})}
+\label{tab:privacy-fields}
+\small
+\begin{tabularx}{\textwidth}{@{} L{2.7cm} L{2.0cm} Y L{2.3cm} L{2.5cm} @{}}
+\toprule
+\rowcolor{ogkTintBlue}
+\textbf{Trường dữ liệu} & \textbf{Bảng} & \textbf{Mục đích xử lý duy nhất} & \textbf{Thời hạn lưu} & \textbf{Ai xem được} \\
+\midrule
+\code{ts} & \code{events} & Ghi mốc thời gian để dựng biểu đồ ngày/tuần. & 90 ngày (hoặc Purge ngay) & Phụ huynh \& Trẻ (\code{child-view}) \\
+\code{device\_id} & \code{events}, \code{devices} & Phân biệt thiết bị phát sinh sự kiện trong mô hình $1:n:m$. & Đến khi thu hồi / 90 ngày & Phụ huynh \& Trẻ (\code{child-view}) \\
+\code{child\_id} & \code{events}, \code{policies}, \code{audit\_logs} & Gắn dữ liệu với đúng hồ sơ trẻ để cưỡng chế Anti-IDOR. & Theo vòng đời hồ sơ & Phụ huynh \& Trẻ (\code{child-view}) \\
+\code{type} & \code{events} & Phân loại đúng 9 loại sự kiện hợp lệ (\code{app\_start}, \code{blocked\_domain}\dots). & 90 ngày & Phụ huynh \& Trẻ (\code{child-view}) \\
+\code{subject} & \code{events} & \textbf{Chỉ} lưu tên \code{.exe} hoặc tên miền gốc; từ chối \code{422} mọi URL đầy đủ. & 90 ngày & Phụ huynh \& Trẻ (\code{child-view}) \\
+\code{duration\_sec} & \code{events} & Tính tổng thời lượng sử dụng theo ngày/tuần. & 90 ngày & Phụ huynh \& Trẻ (\code{child-view}) \\
+\code{policy\_id} & \code{events} & Giải thích sự kiện phát sinh dưới phiên bản luật nào (NT4). & 90 ngày & Phụ huynh \& Trẻ (\code{child-view}) \\
+\code{audit\_logs.*} & \code{audit\_logs} & Minh bạch mọi thay đổi luật của phụ huynh (NT5) \& phát hiện lệch giờ (M6). & 90 ngày & Phụ huynh \& Trẻ (\code{child-view}) \\
+\code{hmac\_secret\_enc} & \code{devices} & Khóa bí mật kiểm chứng toàn vẹn Policy (mã hóa AES-256-GCM). & Đến khi thu hồi thiết bị & Chỉ Server \& Agent đã ghép đôi \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{ntbox}[Phiên bản Chính sách quyền riêng tư dành cho học sinh tiểu học (NT1 \& NT5)]
+\textbf{Chào em!} \textbf{OGK} là người bạn đồng hành trên máy tính mà ba mẹ cài đặt công khai (em luôn thấy biểu tượng nhỏ ở góc dưới bên phải màn hình):
+\begin{itemize}
+  \item \textbf{OGK chỉ ghi nhớ 3 việc nhỏ:} Em mở ứng dụng tên gì, em vào trang web chính tên gì và em dùng trong bao nhiêu phút --- giống như một chiếc đồng hồ bấm giờ vậy!
+  \item \textbf{OGK KHÔNG BAO GIỜ:} Đọc tin nhắn của em, chụp ảnh màn hình hay xem em gõ gì trên bàn phím.
+  \item \textbf{Em luôn có tiếng nói:} Nếu hết giờ mà em đang làm dở bài tập, em bấm \textbf{``Xin thêm giờ''}. Nếu trang học bị chặn nhầm, em bấm \textbf{``Em nghĩ trang này bị chặn nhầm''} để báo ba mẹ mở ngay.
+  \item \textbf{Minh bạch hai chiều:} Em luôn mở được màn hình \textbf{``Hôm nay em đã dùng gì''} và xem được ba mẹ đã thay đổi quy định gì vào lúc nào.
+  \item \textbf{An toàn là trên hết:} Tổng đài bảo vệ trẻ em \textbf{111} và các trang học tập luôn mở, không bao giờ bị khóa!
+\end{itemize}
+\end{ntbox}

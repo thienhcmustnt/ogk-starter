@@ -1,0 +1,84 @@
+% ============================================================================
+% CHƯƠNG 6: PHÂN CÔNG CÔNG VIỆC, ĐÁNH GIÁ ĐÓNG GÓP VÀ KẾT LUẬN
+% ============================================================================
+\chapter{Phân công công việc, Đánh giá đóng góp và Kết luận}
+
+\section{Quy trình làm việc nhóm theo ranh giới hợp đồng (6 tuần)}
+
+Để ba sinh viên có thể phát triển đồng thời ba phân hệ có tính liên kết cao (Backend Server, Windows System Agent và Giao diện Web/Tray UI) mà không xảy ra xung đột mã nguồn, nhóm áp dụng mô hình \textbf{Contract-First Development} (chốt hợp đồng giao tiếp trước khi hiện thực chi tiết):
+\begin{itemize}
+  \item \textbf{Tuần 1:} Thành viên 1 khởi tạo cấu trúc monorepo, hoàn thiện \code{contracts/api\_contract.md}, \code{contracts/shared\_schemas.py}, bộ dữ liệu 220+ tên miền an toàn \code{data/domain\_categories.json} và nền tảng \code{/server}. Cả nhóm thống nhất toàn bộ 7 luồng dữ liệu và điểm khớp nối Local IPC \code{127.0.0.1:47891}.
+  \item \textbf{Tuần 2--3:} Phát triển song song trên các nhánh Git tách biệt (\code{main}, \code{feat/agent-service}, \code{feat/ui-tray}). Thành viên 2 hiện thực 6 module lõi \code{/agent/service/*} kèm bộ kiểm thử đơn vị; Thành viên 3 hoàn thiện 5 thẻ Web Dashboard responsive và \code{agent/tray\_ui/main\_tray.py} (hỗ trợ cờ \code{--mock}).
+  \item \textbf{Tuần 4:} Hợp nhất mã nguồn (merge 0 xung đột vào nhánh \code{main}), bật TLS 1.2+ kèm Certificate Pinning, kiểm thử thực địa trên mạng LAN 3 thiết bị thật (Laptop Server, Laptop Windows 11 máy trẻ, Điện thoại phụ huynh) và khắc phục toàn bộ lỗi tích hợp thực tế.
+  \item \textbf{Tuần 5:} Đóng băng tính năng (Feature Freeze), chạy 113 bài kiểm thử tự động \code{pytest}, 10 kịch bản E2E live, thực nghiệm đo hiệu năng M4 ($\ge 35$ mẫu/phép đo), thử nghiệm 9 kỹ thuật vượt rào M3 và 3 kịch bản chịu lỗi M5.
+  \item \textbf{Tuần 6:} Hoàn thiện báo cáo chính, Phụ lục kỹ thuật mạng M1--M6, các tài liệu \code{PRIVACY.md}, \code{THREATMODEL.md}, \code{AI\_USAGE.md}, kiểm thử cài đặt trên máy Windows sạch dưới 15 phút theo đúng \code{README.md}, quay video demo 5--7 phút và tập dượt phản biện chéo chuẩn bị vấn đáp cá nhân.
+\end{itemize}
+
+\section{Bảng phân công nhiệm vụ và tự đánh giá đóng góp (\%)}
+
+Theo yêu cầu Mục 8 của đề cương môn học, Bảng~\ref{tab:contribution} trình bày chi tiết ranh giới phân công nhiệm vụ, sản phẩm bàn giao và tỷ lệ tự đánh giá đóng góp của từng thành viên (tổng 100\%, cả 3 thành viên cùng xác nhận).
+
+\begin{table}[htbp]
+\centering
+\caption{Bảng phân công nhiệm vụ và tự đánh giá mức độ đóng góp theo phần trăm của nhóm OGK}
+\label{tab:contribution}
+\small
+\begin{tabularx}{\textwidth}{@{} L{3.0cm} L{2.4cm} Y C{1.5cm} @{}}
+\toprule
+\rowcolor{ogkTintBlue}
+\textbf{Thành viên} & \textbf{Phân hệ phụ trách} & \textbf{Đầu việc cụ thể \& Sản phẩm bàn giao} & \textbf{Đóng góp} \\
+\midrule
+\textbf{Thành viên 1 (Leader)} \newline \textit{[Họ tên TV 1]} \newline MSSV: \textit{[MSSV 1]} &
+\code{/contracts}, \code{/data}, \code{/server}, \code{/tests}, Tích hợp &
+Thiết kế kiến trúc monorepo và đặc tả \code{api\_contract.md} / \code{shared\_schemas.py}; xây dựng bộ dữ liệu 220+ tên miền an toàn; hiện thực 100\% \code{OGK-Server} (FastAPI, SQLite WAL 12 bảng, Argon2id, AES-256-GCM, HMAC-SHA256, Anti-IDOR, CSRF, WebSocket Hub, Retention 90 ngày, TLS 1.2+ Cert Pinning); viết \code{THREATMODEL.md}, \code{AI\_USAGE.md}; hợp nhất nhánh và kiểm thử tích hợp E2E. & \textbf{34\%} \\
+\addlinespace[4pt]
+\textbf{Thành viên 2 (Bạn A)} \newline \textit{[Họ tên TV 2]} \newline MSSV: \textit{[MSSV 2]} &
+\code{/agent/service/*}, Báo cáo M1, M2, M3, M6 &
+Hiện thực Windows Service (\code{LocalSystem} + SCM Recovery), DNS Proxy Dual-Stack IPv4/IPv6 (NT6, DoH Canary/Endpoints, SafeSearch, Subdomain filter), App Controller (\code{psutil} + SHA-256), Time Tracker (\code{time.monotonic()} + lịch $7\times 48$ + idle 5p), LocalStore SQLite WAL (khóa \code{RLock} + ACL \code{ProgramData}), Local IPC Server \code{127.0.0.1:47891} và 6 bộ unit test Agent; thực hiện thực nghiệm và viết báo cáo M1, M2, M3, M6. & \textbf{33\%} \\
+\addlinespace[4pt]
+\textbf{Thành viên 3 (Bạn B)} \newline \textit{[Họ tên TV 3]} \newline MSSV: \textit{[MSSV 3]} &
+\code{/dashboard/*}, \code{/agent/tray\_ui}, M4, M5, Demo &
+Hoàn thiện Web Dashboard Phụ huynh 5 thẻ tương thích điện thoại (biểu đồ Chart.js, lịch kéo chọn $7\times 48$, tra cứu 220+ tên miền, lệnh khẩn, duyệt NT3, xuất CSV/PDF/Purge) và trang minh bạch \code{/child-view}; hiện thực Windows Tray UI (\code{pystray} + \code{tkinter}, popup NT4, nút NT3, nhịp tim NT1); viết \code{PRIVACY.md} (2 phiên bản); đo thực nghiệm hiệu năng M4, chịu lỗi M5 và dựng video demo 5--7 phút. & \textbf{33\%} \\
+\midrule
+\multicolumn{3}{r}{\textbf{Tổng mức độ đóng góp của cả nhóm (03 sinh viên):}} & \textbf{100\%} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Tóm tắt khai báo sử dụng công cụ AI (\code{AI\_USAGE.md})}
+
+Nhóm khai báo minh bạch việc sử dụng trợ lý AI lập trình (Antigravity / AI Coding Assistant) theo đúng yêu cầu đạo đức học thuật trong Mục 8 của đề cương (chi tiết đầy đủ tại \code{docs/AI\_USAGE.md}):
+\begin{itemize}
+  \item \textbf{Con người làm chủ kiến trúc và quyết định bảo mật:} Toàn bộ 6 nguyên tắc NT1--NT6, danh mục cấm, lược đồ cơ sở dữ liệu 12 bảng, chính sách hết hạn ngoại tuyến \code{fail\_open\_with\_education\_only} và cơ chế phòng thủ STRIDE do nhóm đọc đề cương, thảo luận và quyết định trước khi hiện thực.
+  \item \textbf{Phạm vi hỗ trợ của AI:} Hỗ trợ sinh mã khung FastAPI, SQLAlchemy ORM, các hàm mật mã chuẩn, giao diện Tailwind CSS/Chart.js, hỗ trợ tổng hợp danh sách tên miền giáo dục an toàn và soát cấu trúc trình bày tài liệu LaTeX.
+  \item \textbf{Quy trình tự kiểm chứng của nhóm:} Mọi dòng mã đều được 03 thành viên tự đọc hiểu, chạy thực nghiệm thực tế trên 3 thiết bị thật, tự phát hiện và trực tiếp sửa các lỗi thực địa nghiêm trọng (lỗi serialize Pydantic NT6, xung đột khóa đa luồng SQLite, lỗi blackhole IPv6 DNS và vòng lặp loopback SafeSearch trên Windows 11), đồng thời xác minh qua 113 bài kiểm thử tự động và kịch bản benchmark đo thật. Cả 03 thành viên chịu trách nhiệm hoàn toàn và sẵn sàng bảo vệ trực tiếp từng đoạn mã trong buổi vấn đáp cá nhân.
+\end{itemize}
+
+\section{Kết luận, hạn chế hiện tại và hướng phát triển}
+
+\subsection{Kết quả đạt được}
+
+Sau 06 tuần triển khai nghiêm túc, nhóm đã xây dựng hoàn chỉnh hệ thống \textbf{OGK --- Công cụ hỗ trợ quản lý sử dụng máy tính của trẻ em} đáp ứng đầy đủ 100\% các yêu cầu \textit{Bắt buộc}, \textit{Nên có} và nhiều hạng mục \textit{Có thì tốt} trong đề cương môn học:
+\begin{enumerate}
+  \item Chứng minh khả thi triết lý \textbf{``Công cụ đồng hành minh bạch''} bằng sáu ràng buộc kỹ thuật cứng NT1--NT6 (cấm chế độ ẩn, tối thiểu dữ liệu trả \code{422}, trẻ có tiếng nói NT3, giải thích lý do NT4, minh bạch hai chiều NT5, khóa cứng tổng đài 111 và giáo dục NT6).
+  \item Xây dựng thành công kiến trúc Client--Server phân tán hoàn chỉnh (13.483 dòng mã, 12 bảng SQLite WAL, TLS 1.2+ kèm Certificate Pinning, HMAC-SHA256, AES-256-GCM, Argon2id, Anti-IDOR, Dual-Stack DNS Proxy IPv4/IPv6, App Controller SHA-256, Time Tracker \code{time.monotonic()}).
+  \item Xác minh chất lượng bằng \textbf{113/113 bài kiểm thử tự động} vượt qua, \textbf{10/10 kịch bản E2E trực tiếp}, tỷ lệ chặn \textbf{100\%} trên các nhóm miền bị cấm với \textbf{0 dương tính giả} trên 20 tên miền giáo dục, độ trễ lệnh khẩn WebSocket thấp hơn rất nhiều so với ngưỡng yêu cầu 5 giây, cùng bộ số liệu thực nghiệm M1--M6 minh bạch, có thể tái lập bằng script.
+\end{enumerate}
+
+\subsection{Hạn chế hiện tại}
+
+Nhóm thẳng thắn nhìn nhận bốn giới hạn kỹ thuật khách quan của giải pháp ở phạm vi đồ án môn học:
+\begin{itemize}
+  \item \textbf{Phạm vi lọc ở tầng DNS:} DNS Proxy không thể lọc theo đường dẫn URL con (ví dụ chỉ chặn một kênh cụ thể trong cùng một tên miền) và không chặn được lưu lượng mã hóa qua đường hầm VPN cổng 443 hoặc truy cập trực tiếp bằng địa chỉ IP trần (đã phân tích chi tiết hướng khắc phục bổ sung ở Phụ lục M3).
+  \item \textbf{Phụ thuộc phân quyền hệ điều hành:} Nếu phụ huynh cấp quyền \code{Administrator} cục bộ cho tài khoản của trẻ hoặc để máy tính cho phép khởi động từ USB/BIOS không đặt mật khẩu, cơ chế bảo vệ ACL và Windows Service có thể bị vượt qua.
+  \item \textbf{Chứng chỉ tự ký trong môi trường lab:} Trình duyệt trên điện thoại/máy tính của phụ huynh hiển thị cảnh báo chứng chỉ lần đầu do dùng CA tự ký; trong triển khai thực tế cần tên miền chính thức kèm chứng chỉ Let's Encrypt.
+  \item \textbf{Cơ sở dữ liệu SQLite:} Phù hợp tuyệt vời cho quy mô hộ gia đình/phòng lab nhưng sẽ cần chuyển sang PostgreSQL nếu mở rộng lên hàng nghìn gia đình đồng thời trên môi trường điện toán đám mây.
+\end{itemize}
+
+\subsection{Hướng phát triển trong tương lai}
+
+\begin{enumerate}
+  \item Bổ sung xác thực hai yếu tố \textbf{TOTP (2FA)} cho tài khoản phụ huynh và cơ chế \textbf{thưởng giờ hoàn thành nhiệm vụ học tập} gắn với mục tiêu hằng ngày của trẻ.
+  \item Tích hợp bổ sung bộ lọc \textbf{Windows Filtering Platform (WFP)} nhẹ ở tầng vận chuyển để chặn các kết nối UDP/TCP 443 đi tới dải IP của máy chủ DoH/DoT/VPN đã biết mà vẫn không giải mã nội dung HTTPS (giữ trọn nguyên tắc NT2).
+  \item Mở rộng tính năng gợi ý \textbf{nghỉ mắt theo quy tắc 20--20--20} trên Tray UI và đóng gói bộ cài đặt chuẩn \code{.msi} có ký số (Code Signing) cho Windows 10/11.
+\end{enumerate}
