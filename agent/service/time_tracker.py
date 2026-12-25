@@ -180,6 +180,7 @@ class TimeTracker:
             self._forced_locked = False
             self._forced_lock_reason = None
             self._grace_started_monotonic = None
+            self._pause_until_monotonic = None
             # Mở tạm ngoài khung giờ lịch tuần tối thiểu 60 phút để nút "Mở khóa" luôn có hiệu lực ngay
             self._schedule_override_until_mono = max(
                 self._schedule_override_until_mono or 0.0,

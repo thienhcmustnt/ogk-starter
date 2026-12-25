@@ -1284,12 +1284,30 @@ function renderDevices(devices) {
         ? `<span class="text-emerald-700 font-semibold">Đang hiện (NT1)</span>`
         : `<span class="text-rose-600 font-semibold">Cảnh báo ẩn!</span>`;
 
+      const latestCtrlCmd = (state.commandHistory || []).find(
+        (c) => c.device_id === d.id && ["PAUSE_2H", "LOCK_NOW", "UNLOCK_NOW"].includes(c.command)
+      );
+      const isPaused2h =
+        !revoked &&
+        latestCtrlCmd &&
+        latestCtrlCmd.command === "PAUSE_2H" &&
+        Date.now() - new Date(latestCtrlCmd.created_at).getTime() < 2 * 3600 * 1000;
+
+      const pauseBadge = isPaused2h
+        ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">Đang mượn máy (tắt lọc 2h)</span>`
+        : "";
+
+      const pauseBtn = isPaused2h
+        ? `<button type="button" onclick="sendCommand('${d.id}', 'UNLOCK_NOW', 'Phụ huynh trả máy, hủy chế độ mượn 2h và bật lại lọc')" class="bg-teal-600 hover:bg-teal-700 text-white px-3 py-1.5 rounded-xl text-xs font-semibold">Hủy mượn 2h (Bật lại lọc)</button>`
+        : `<button type="button" onclick="sendCommand('${d.id}', 'PAUSE_2H')" title="Tạm dừng mọi kiểm soát/chặn trong 2 giờ (khi phụ huynh mượn máy tính của con)" class="bg-amber-500 hover:bg-amber-600 text-white px-3 py-1.5 rounded-xl text-xs font-semibold">Tạm dừng lọc 2h</button>`;
+
       return `<div class="border rounded-2xl p-4 ${revoked ? "bg-slate-50 opacity-70 border-slate-200" : "bg-white border-slate-200"} flex flex-col xl:flex-row xl:items-center justify-between gap-3.5">
         <div class="min-w-0 space-y-1">
           <div class="flex flex-wrap items-center gap-2">
             <p class="font-bold text-slate-900 text-sm">${escapeHtml(d.device_name)}</p>
             <code class="text-[11px] text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">${escapeHtml(d.id)}</code>
             ${wsBadge}
+            ${pauseBadge}
           </div>
           <p class="text-xs text-slate-500">
             ${escapeHtml(d.os_version)} · Policy <strong>v${d.last_policy_version}</strong> · Dùng hôm nay: <strong>${formatDuration(d.last_quota_used_sec)}</strong>${d.bonus_minutes_today > 0 ? ` <span class="text-emerald-700 font-semibold">(+${d.bonus_minutes_today}p thưởng)</span>` : ""} · Tray UI: ${trayBadge}
@@ -1304,7 +1322,7 @@ function renderDevices(devices) {
                 <button type="button" onclick="sendCommand('${d.id}', 'LOCK_NOW')" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-xl text-xs font-semibold">Khóa ngay</button>
                 <button type="button" onclick="sendCommand('${d.id}', 'UNLOCK_NOW')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-xl text-xs font-semibold">Mở khóa</button>
                 <button type="button" onclick="sendCommand('${d.id}', 'ADD_15M')" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-xl text-xs font-semibold">+15 phút</button>
-                <button type="button" onclick="sendCommand('${d.id}', 'PAUSE_2H')" title="Tạm dừng mọi kiểm soát/chặn trong 2 giờ (khi phụ huynh mượn máy tính của con)" class="bg-amber-500 hover:bg-amber-600 text-white px-3 py-1.5 rounded-xl text-xs font-semibold">Tạm dừng lọc 2h</button>
+                ${pauseBtn}
                 <button type="button" onclick="sendCommand('${d.id}', 'SYNC_POLICY')" class="bg-sky-600 hover:bg-sky-700 text-white px-3 py-1.5 rounded-xl text-xs font-semibold">Đồng bộ</button>
                 <button type="button" onclick="revokeDevice('${d.id}')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-xl text-xs font-medium">Thu hồi</button>
               </div>`
@@ -1342,8 +1360,11 @@ function renderCommandHistory(rows) {
     .join("");
 }
 
-async function sendCommand(deviceId, command) {
-  const payload = command === "ADD_15M" ? { minutes: 15 } : { reason: "Lệnh khẩn từ Phụ huynh" };
+async function sendCommand(deviceId, command, customReason = null) {
+  const payload =
+    command === "ADD_15M"
+      ? { minutes: 15 }
+      : { reason: customReason || "Lệnh khẩn từ Phụ huynh" };
   try {
     const res = await apiFetch(`/api/v1/commands/${deviceId}`, {
       method: "POST",
