@@ -682,7 +682,10 @@ class OGKServiceCore:
                     occurred_at=datetime.now(timezone.utc),
                 )
             )
-            lock_windows_workstation()
+            # Khi Tray UI đang chạy: Màn hình khóa toàn màn hình + khóa DNS thực thi ngay (<1.5s)
+            # mà không đẩy laptop vào Modern Standby (tránh rớt Wi-Fi/WebSocket & giữ khung NT3 Xin thêm giờ)
+            if not self.ipc_server.is_tray_alive(timeout_seconds=15.0):
+                lock_windows_workstation()
         elif cmd_name == RemoteCommandType.UNLOCK_NOW.value:
             self.time_tracker.force_unlock()
             self.dns_proxy.set_paused(False)
@@ -817,6 +820,7 @@ class OGKServiceCore:
                                 occurred_at=datetime.now(timezone.utc),
                             )
                         )
+                    if not self.ipc_server.is_tray_alive(timeout_seconds=15.0):
                         lock_windows_workstation()
                 elif not snap.is_locked:
                     self._was_locked = False
