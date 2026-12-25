@@ -124,6 +124,27 @@
 
     <!-- Live Child Portal -->
     <section id="child-live-section" class="hidden space-y-4 sm:space-y-5">
+      <!-- Live Remaining Time Card -->
+      <div class="bg-gradient-to-br from-indigo-600 via-sky-600 to-cyan-600 text-white rounded-2xl shadow-md p-5 sm:p-6 space-y-3.5">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wide text-sky-100">Đồng hồ thời gian hôm nay</p>
+            <h2 id="child-remain-big" class="text-3xl sm:text-4xl font-extrabold mt-1">Đang tính...</h2>
+            <p id="child-remain-sub" class="text-xs sm:text-sm text-sky-100 mt-1">Đang đồng bộ từ máy tính của em...</p>
+          </div>
+          <span id="child-schedule-pill" class="px-3 py-1 rounded-full text-xs font-bold bg-white/20 backdrop-blur">
+            Đang kiểm tra lịch...
+          </span>
+        </div>
+        <div class="w-full h-3 bg-white/25 rounded-full overflow-hidden">
+          <div id="child-quota-progress" class="h-full bg-amber-300 rounded-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-sky-100">
+          <span id="child-used-text">Đã dùng: 0 phút</span>
+          <span id="child-schedule-window">Khung giờ cho phép hôm nay: --:-- – --:--</span>
+        </div>
+      </div>
+
       <div class="bg-white rounded-2xl shadow-sm p-4 sm:p-6 space-y-4 border border-slate-100">
         <div class="flex flex-wrap justify-between items-center gap-2">
           <h2 id="child-greeting" class="text-base sm:text-lg font-bold text-sky-700"></h2>
@@ -203,6 +224,7 @@
     let childCsrf = "";
     let childId = null;
     let currentMe = null;
+    let childAutoRefreshTimer = null;
 
     // 20-20-20 Eye Care Timer
     let eyeInterval = null;
@@ -278,15 +300,57 @@
       document.getElementById("child-live-section").classList.remove("hidden");
       document.getElementById("child-greeting").textContent = `Hôm nay ${me.user.full_name} đã dùng gì?`;
 
-      const [sum, audits, reqs, polEnv] = await Promise.all([
+      const [sum, audits, reqs, polEnv, devices] = await Promise.all([
         fetch(`/api/v1/reports/${childId}/summary?days=7`).then((r) => r.json()),
         fetch(`/api/v1/reports/${childId}/audit-logs?limit=15`).then((r) => r.json()),
         fetch(`/api/v1/requests/${childId}`).then((r) => (r.ok ? r.json() : [])).catch(() => []),
         fetch(`/api/v1/policy/${childId}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch(`/api/v1/enroll/devices/${childId}`).then((r) => (r.ok ? r.json() : [])).catch(() => []),
       ]);
 
       if (polEnv?.policy) {
         const p = polEnv.policy;
+        const now = new Date();
+        const jsDay = now.getDay(); // 0=Sun..6=Sat
+        const isWeekend = jsDay === 0 || jsDay === 6;
+        const limitMin = isWeekend ? p.weekend_quota_minutes : p.weekday_quota_minutes;
+        const activeDevs = (Array.isArray(devices) ? devices : []).filter((d) => !d.revoked_at);
+        const usedSec = activeDevs.reduce((acc, d) => Math.max(acc, d.last_quota_used_sec || 0), 0);
+        const usedMin = Math.floor(usedSec / 60);
+        const remainMin = Math.max(0, limitMin - usedMin);
+        const pct = limitMin > 0 ? Math.min(100, Math.round((usedMin / limitMin) * 100)) : 0;
+
+        // Check schedule matrix (Mon=0..Sun=6, 48 slots x 30m)
+        const dow = (jsDay + 6) % 7;
+        const slot = now.getHours() * 2 + (now.getMinutes() >= 30 ? 1 : 0);
+        const row = (p.schedule_matrix && p.schedule_matrix[dow]) || [];
+        const allowedNow = Boolean(row[slot]);
+        const allowedIdxs = row.map((v, i) => (v ? i : -1)).filter((i) => i >= 0);
+        const fmtSlot = (idx) => `${String(Math.floor(idx / 2)).padStart(2, "0")}:${idx % 2 === 1 ? "30" : "00"}`;
+        const winText = allowedIdxs.length
+          ? `${fmtSlot(allowedIdxs[0])} – ${fmtSlot(allowedIdxs[allowedIdxs.length - 1] + 1)}`
+          : "Không mở hôm nay";
+
+        document.getElementById("child-remain-big").textContent =
+          remainMin > 0 ? `Còn ${remainMin} phút` : "Đã hết giờ hôm nay";
+        document.getElementById("child-remain-sub").textContent = activeDevs.length
+          ? `Hạn mức ${isWeekend ? "cuối tuần" : "ngày thường"}: ${limitMin} phút · Đang đồng bộ trực tiếp từ ${activeDevs.map((d) => d.device_name).join(", ")}`
+          : `Hạn mức ${isWeekend ? "cuối tuần" : "ngày thường"}: ${limitMin} phút · Chưa có máy tính nào đang ghép đôi`;
+        document.getElementById("child-used-text").textContent = `Đã dùng hôm nay: ${usedMin} / ${limitMin} phút (${pct}%)`;
+        document.getElementById("child-schedule-window").textContent = `Khung giờ cho phép hôm nay: ${winText}`;
+
+        const prog = document.getElementById("child-quota-progress");
+        prog.style.width = `${pct}%`;
+        prog.className = `h-full rounded-full transition-all duration-500 ${
+          pct >= 90 ? "bg-rose-400" : pct >= 70 ? "bg-amber-300" : "bg-emerald-300"
+        }`;
+
+        const pill = document.getElementById("child-schedule-pill");
+        pill.textContent = allowedNow ? "Đang trong giờ cho phép" : "Ngoài khung giờ cho phép";
+        pill.className = `px-3 py-1 rounded-full text-xs font-bold ${
+          allowedNow ? "bg-emerald-400/30 text-white border border-emerald-200/40" : "bg-rose-500/80 text-white"
+        }`;
+
         document.getElementById("child-pol-badge").textContent = `Quy định v${p.version}`;
         document.getElementById("child-quota-summary").textContent =
           `Ngày thường được dùng ${p.weekday_quota_minutes} phút · Cuối tuần ${p.weekend_quota_minutes} phút · Có ${p.grace_period_seconds} giây lưu bài trước khi khóa.`;
@@ -309,6 +373,11 @@
               .join("")
           : `<p class="text-slate-400">Hiện chưa có trang web hay ứng dụng nào bị khóa riêng.</p>`;
       }
+
+      clearInterval(childAutoRefreshTimer);
+      childAutoRefreshTimer = setInterval(() => {
+        if (currentMe && !document.hidden) loadChildPortal(currentMe);
+      }, 15000);
 
       document.getElementById("child-greeting").textContent = `Hôm nay ${sum.child_name || me.user.full_name} đã dùng gì?`;
       document.getElementById("child-stats").textContent =

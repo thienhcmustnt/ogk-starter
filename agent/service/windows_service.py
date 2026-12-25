@@ -989,11 +989,12 @@ def _cli_main() -> None:
         core.start()
         tray_proc: Optional[subprocess.Popen] = None
         if args.with_tray:
+            portal_url = f"{args.server.rstrip('/')}/child-view"
             tray_proc = subprocess.Popen(
-                [sys.executable, "-m", "agent.tray_ui.main_tray"],
+                [sys.executable, "-m", "agent.tray_ui.main_tray", "--portal-url", portal_url],
                 cwd=_PROJECT_ROOT,
             )
-            logger.info("Launched OGK Tray UI automatically (pid=%s)", tray_proc.pid)
+            logger.info("Launched OGK Tray UI automatically (pid=%s, portal=%s)", tray_proc.pid, portal_url)
         # Register Windows console close handler so clicking red 'X' still restores Wi-Fi DNS
         _win_ctrl_handler = None
         if platform.system() == "Windows":
