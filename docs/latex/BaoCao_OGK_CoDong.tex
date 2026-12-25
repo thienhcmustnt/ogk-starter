@@ -1,0 +1,500 @@
+% ============================================================================
+% BÁO CÁO ĐỒ ÁN MẠNG MÁY TÍNH — BẢN CÔ ĐỌNG, TRỌNG TÂM KIẾN THỨC & LUỒNG MẠNG
+% Đề tài: OpenGuard Kids (OGK) — Công cụ đồng hành hỗ trợ quản lý máy tính trẻ em
+% Biên dịch: pdflatex -interaction=nonstopmode BaoCao_OGK_CoDong.tex (chạy 2 lần)
+% ============================================================================
+\documentclass[12pt,a4paper,oneside]{report}
+\usepackage{ogk_report_style}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds,calc}
+
+\fancyhead[L]{\footnotesize\sffamily\color{ogkMuted} Báo cáo đồ án Mạng máy tính --- OpenGuard Kids (OGK)}
+
+% Kiểu dùng chung cho sơ đồ TikZ (sạch, thoáng, dễ đọc)
+\tikzset{
+  mnode/.style={
+    draw=ogkNavy, thick, rounded corners=5pt, fill=white,
+    align=center, font=\sffamily\footnotesize, inner sep=5pt, minimum height=0.85cm
+  },
+  mnodeBlue/.style={mnode, fill=ogkTintBlue, draw=ogkBlue},
+  mnodeTeal/.style={mnode, fill=ogkTintTeal, draw=ogkTeal},
+  mnodeWarn/.style={mnode, fill=ogkTintWarn, draw=ogkWarn},
+  mnodeRed/.style={mnode, fill=red!6, draw=ogkDanger},
+  mdec/.style={
+    diamond, aspect=2.1, draw=ogkWarn, thick, fill=ogkTintWarn,
+    align=center, font=\sffamily\scriptsize\bfseries, inner sep=2pt
+  },
+  marr/.style={-{Stealth[length=5.5pt,width=4pt]}, thick, draw=ogkNavy},
+  mdarr/.style={-{Stealth[length=5.5pt,width=4pt]}, thick, dashed, draw=ogkBlue},
+  mgroup/.style={draw=ogkBorder, dashed, thick, rounded corners=8pt, fill=ogkLightBg, inner sep=9pt}
+}
+
+\begin{document}
+
+% ============================================================================
+% TRANG BÌA (CHUẨN HCMUS — GỌN GÀNG)
+% ============================================================================
+\begin{titlepage}
+  \begin{tikzpicture}[remember picture, overlay]
+    \draw[line width=1.6pt, color=ogkNavy]
+      ($(current page.north west)+(1.5cm,-1.5cm)$) rectangle
+      ($(current page.south east)+(-1.5cm,1.5cm)$);
+    \draw[line width=0.6pt, color=ogkBlue]
+      ($(current page.north west)+(1.68cm,-1.68cm)$) rectangle
+      ($(current page.south east)+(-1.68cm,1.68cm)$);
+  \end{tikzpicture}
+
+  \centering
+  \vspace*{0.4cm}
+  {\fontsize{12}{15}\selectfont\bfseries ĐẠI HỌC QUỐC GIA THÀNH PHỐ HỒ CHÍ MINH\par}
+  {\fontsize{12.5}{15}\selectfont\bfseries TRƯỜNG ĐẠI HỌC KHOA HỌC TỰ NHIÊN\par}
+  {\fontsize{11.5}{14}\selectfont KHOA CÔNG NGHỆ THÔNG TIN\par}
+  \vspace{0.3cm}
+  \textcolor{ogkBlue}{\rule{6cm}{1.2pt}}
+
+  \vspace{1.8cm}
+  {\fontsize{13}{16}\selectfont\bfseries\textcolor{ogkBlue}{BÁO CÁO ĐỒ ÁN MÔN MẠNG MÁY TÍNH}\par}
+  \vspace{0.6cm}
+  \begin{tcolorbox}[
+    colback=ogkTintBlue, colframe=ogkNavy, boxrule=1.2pt, arc=6pt,
+    width=0.92\textwidth, top=14pt, bottom=14pt, left=14pt, right=14pt
+  ]
+    \centering
+    {\fontsize{16.5}{22}\selectfont\bfseries\textcolor{ogkNavy}{XÂY DỰNG ỨNG DỤNG HỖ TRỢ QUẢN LÝ VIỆC\\SỬ DỤNG MÁY TÍNH CỦA TRẺ EM (OPENGUARD KIDS)}\par}
+    \vspace{0.4cm}
+    {\fontsize{11.5}{15}\selectfont\itshape\textcolor{ogkTeal}{``Công cụ đồng hành minh bạch, không phải phần mềm theo dõi lén''}\par}
+  \end{tcolorbox}
+
+  \vspace{1.4cm}
+  \small
+  \begin{tabular}{@{} L{4.2cm} L{9.6cm} @{}}
+    \textbf{Môn học:} & Mạng máy tính \\[4pt]
+    \textbf{Giảng viên hướng dẫn:} & \textit{[Điền tên Giảng viên hướng dẫn]} \\[4pt]
+    \textbf{Nhóm thực hiện:} & Nhóm 03 sinh viên \\[6pt]
+    \textbf{Thành viên 1 (Leader):} & \textit{[Họ tên SV 1 --- MSSV]} (Server, Giao thức, Bảo mật) \\[3pt]
+    \textbf{Thành viên 2 (Agent):} & \textit{[Họ tên SV 2 --- MSSV]} (Windows Agent, DNS Proxy, App/Time) \\[3pt]
+    \textbf{Thành viên 3 (UI/QA):} & \textit{[Họ tên SV 3 --- MSSV]} (Web Console, Cổng trẻ em, Tray UI) \\[8pt]
+    \textbf{Kho mã nguồn:} & \texttt{https://github.com/thienhcmustnt/ogk-starter} \\
+  \end{tabular}
+
+  \vfill
+  {\fontsize{11}{14}\selectfont\bfseries THÀNH PHỐ HỒ CHÍ MINH --- NĂM 2026\par}
+  \vspace{0.4cm}
+\end{titlepage}
+
+\pagenumbering{roman}
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+
+% ============================================================================
+% CHƯƠNG 1: BÀI TOÁN & TRIẾT LÝ THIẾT KẾ
+% ============================================================================
+\chapter{Bài toán và Triết lý thiết kế}
+
+\section{Mục tiêu của đồ án}
+Trẻ em tiểu học (6--11 tuổi) ngày nay thường xuyên dùng máy tính Windows để học trực tuyến nhưng rất dễ bị cuốn vào mạng xã hội, trò chơi hoặc sử dụng quá giờ. Nhiều phần mềm kiểm soát truyền thống lại hoạt động giống phần mềm gián điệp (chạy ẩn, chụp màn hình, đọc tin nhắn), vừa xâm phạm quyền riêng tư vừa dễ bị lạm dụng.
+
+Nhóm xây dựng hệ thống \textbf{OpenGuard Kids (OGK)} theo hướng tiếp cận ngược lại: \textbf{công cụ đồng hành minh bạch}, giúp phụ huynh quản lý thời gian và lọc nội dung từ xa qua mạng, đồng thời để trẻ hiểu rõ quy định và có quyền trao đổi hai chiều với cha mẹ.
+
+\section{Sáu nguyên tắc minh bạch bắt buộc (NT1--NT6)}
+Mọi quyết định thiết kế mạng, giao diện và cơ sở dữ liệu trong OGK đều gắn trực tiếp với 6 nguyên tắc sau (đồng thời cụ thể hóa các yêu cầu của Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân trẻ em):
+
+\begin{table}[H]
+  \centering
+  \caption{Ánh xạ 6 nguyên tắc minh bạch NT1--NT6 vào thiết kế thực tế của OGK}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.05}
+  \begin{tabularx}{\textwidth}{C{1.0cm} L{3.2cm} X}
+    \toprule
+    \textbf{Mã} & \textbf{Nguyên tắc} & \textbf{Cách nhóm hiện thực trong hệ thống} \\
+    \midrule
+    \textbf{NT1} & Trẻ biết mình đang được hỗ trợ & Biểu tượng OGK luôn hiện ở khay hệ thống (Tray UI). Nếu Tray UI bị tắt/ẩn quá 30 giây, Service tự tạm dừng cưỡng chế và báo đỏ lên Web (chống biến thành phần mềm gián điệp). \\
+    \midrule
+    \textbf{NT2} & Tối thiểu dữ liệu & Chỉ lưu đúng 7 trường siêu dữ liệu (thời gian, mã máy, mã trẻ, loại sự kiện, tên \texttt{.exe} hoặc tên miền gốc, thời lượng, phiên bản luật). Tuyệt đối không lưu URL đầy đủ, phím gõ hay ảnh màn hình. \\
+    \midrule
+    \textbf{NT3} & Trẻ có tiếng nói & Trẻ có nút \textit{``Xin thêm giờ''} và \textit{``Báo trang bị chặn nhầm''} ngay trên Popup chặn, Màn hình khóa và trang Web của trẻ; phụ huynh duyệt sẽ có hiệu lực tức thì. \\
+    \midrule
+    \textbf{NT4} & Mọi hành động đều giải thích được & Mỗi luật chặn web/ứng dụng đều bắt buộc có trường \texttt{reason} (lý do) và \texttt{created\_by} (ai đặt). Khi chặn sẽ hiện Popup giải thích rõ, không im lặng hay giả lỗi mạng. \\
+    \midrule
+    \textbf{NT5} & Minh bạch hai chiều & Trẻ có tài khoản riêng vào \texttt{/child-view} để xem chính xác cùng bộ báo cáo, quy định và nhật ký kiểm toán mỗi khi phụ huynh thay đổi luật. \\
+    \midrule
+    \textbf{NT6} & An toàn ưu tiên tuyệt đối & Khóa cứng danh sách miễn chặn vĩnh viễn: Tổng đài bảo vệ trẻ em \textbf{111}, cứu hộ \textbf{113/114/115} và các cổng giáo dục (\texttt{olm.vn}, \texttt{moet.gov.vn}, \texttt{vnedu.vn}...). Không ai có thể ghi đè chặn các mục này. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Bên cạnh đó, để đáp ứng \textbf{Nghị định 13/2023/NĐ-CP}, hệ thống hiện thực rõ 3 cơ chế: (1) ghi nhận sự đồng ý của phụ huynh thông qua \textbf{mã ghép đôi 8 ký tự} có hạn 10 phút; (2) tự động dọn dữ liệu sự kiện và nhật ký cũ hơn \textbf{90 ngày}; và (3) nút \textbf{``Xóa toàn bộ dữ liệu của con tôi''} xóa sạch đồng thời trên máy chủ lẫn bộ đệm cục bộ trên máy trẻ.
+
+% ============================================================================
+% CHƯƠNG 2: GÓC NHÌN TỔNG QUAN HỆ THỐNG MẠNG
+% ============================================================================
+\chapter{Góc nhìn Tổng quan Hệ thống Mạng}
+
+\section{Kiến trúc phân tán Client--Server 3 thành phần}
+OGK được tổ chức theo mô hình Client--Server phân tán, tách bạch rõ 3 thành phần giao tiếp qua mạng LAN (hoặc Internet): \textbf{OGK-Agent} chạy trên máy Windows của trẻ, \textbf{OGK-Server} điều phối trung tâm, và \textbf{hai cổng Web} dành cho Phụ huynh và Trẻ em.
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[node distance=0.6cm and 1.0cm]
+    % --- CỘT TRÁI: MÁY TRẺ ---
+    \node[mnodeBlue, minimum width=4.3cm, text width=4.0cm] (svc) {
+      \textbf{Windows Service (\texttt{SYSTEM})}\\
+      DNS Proxy \texttt{127.0.0.1:53}\\
+      App Controller (SHA-256)\\
+      TimeTracker (\texttt{monotonic})\\
+      LocalStore (SQLite + ACL)
+    };
+    \node[mnodeTeal, minimum width=4.3cm, text width=4.0cm, below=0.85cm of svc] (tray) {
+      \textbf{Tray UI \& Lock Overlay}\\
+      Biểu tượng khay (NT1)\\
+      Popup giải thích chặn (NT4)\\
+      Màn hình khóa + NT3
+    };
+    \node[mnode, minimum width=4.3cm, text width=4.0cm, below=0.65cm of tray] (browser) {
+      \textbf{Trình duyệt / Ứng dụng}\\
+      Hỏi DNS qua \texttt{127.0.0.1:53}\\
+      Mở Góc trẻ (\texttt{/child-view})
+    };
+
+    % --- CỘT PHẢI: SERVER & WEB ---
+    \node[mnodeWarn, minimum width=4.4cm, text width=4.1cm, right=3.5cm of svc] (srv) {
+      \textbf{OGK-Server (FastAPI)}\\
+      HTTPS TLS 1.2+ (cổng \texttt{8443})\\
+      Auth (Argon2id + CSRF)\\
+      Policy ký \textbf{HMAC-SHA256}\\
+      WebSocket Hub ($< 5$s)\\
+      SQLite WAL (1 : $n$ : $m$)
+    };
+    \node[mnodeBlue, minimum width=4.4cm, text width=4.1cm, below=1.15cm of srv] (web) {
+      \textbf{Web Phụ huynh (\texttt{/}) \&}\\
+      \textbf{Góc Trẻ em (\texttt{/child-view})}\\
+      Dùng trên PC \& điện thoại\\
+      6 phân hệ + Đồng hồ cho trẻ
+    };
+
+    % Nhóm bao ngoài
+    \begin{scope}[on background layer]
+      \node[mgroup, fit=(svc)(tray)(browser), label={[font=\sffamily\footnotesize\bfseries, text=ogkNavy]above:MÁY TÍNH CỦA TRẺ (Windows)}] {};
+      \node[mgroup, fit=(srv)(web), label={[font=\sffamily\footnotesize\bfseries, text=ogkNavy]above:MÁY CHỦ \& GIAO DIỆN WEB}] {};
+    \end{scope}
+
+    % Các mũi tên giao thức
+    \draw[marr] (svc.south) -- (tray.north) node[midway, right, font=\sffamily\scriptsize, align=left] {Local HTTP IPC\\\texttt{127.0.0.1:47891}};
+    \draw[marr] (tray.north) -- (svc.south);
+    \draw[mdarr] (browser.west) -- ++(-0.35,0) |- (svc.west) node[pos=0.25, left, font=\sffamily\scriptsize, align=right] {DNS\\UDP/53};
+
+    \draw[marr] ([yshift=0.38cm]svc.east) -- ([yshift=0.38cm]srv.west)
+      node[midway, above, font=\sffamily\scriptsize\bfseries, align=center, text width=3.2cm] {HTTPS TLS 1.2+\\Cert Pin, Heartbeat, Policy};
+    \draw[marr] ([yshift=-0.38cm]srv.west) -- ([yshift=-0.38cm]svc.east)
+      node[midway, below, font=\sffamily\scriptsize\bfseries, align=center, text width=3.2cm] {WebSocket (\texttt{wss://})\\Lệnh khẩn \& SYNC\_POLICY};
+
+    \draw[marr] (web.north) -- (srv.south) node[midway, right, font=\sffamily\scriptsize, align=left] {HTTPS + Cookie\\\texttt{HttpOnly} + CSRF};
+    \draw[marr] (srv.south) -- (web.north);
+  \end{tikzpicture}
+  \caption{Sơ đồ kiến trúc mạng tổng thể và các giao thức giao tiếp của hệ thống OGK}
+\end{figure}
+
+\section{Ba quyết định thiết kế kiến trúc quan trọng}
+Thay vì gom toàn bộ vào một chương trình đơn lẻ, nhóm đưa ra 3 quyết định kỹ thuật rõ ràng dựa trên kiến thức Hệ điều hành và Mạng máy tính:
+
+\begin{enumerate}
+  \item \textbf{Tách Agent thành 2 tiến trình (Windows Service và Tray UI):} Từ Windows Vista trở đi, hệ điều hành áp dụng cơ chế \textit{Session 0 Isolation} --- dịch vụ chạy nền dưới quyền \texttt{LocalSystem} ở Session 0 (cần quyền cao để mở cổng DNS \texttt{53}, khóa ACL thư mục \texttt{C:\textbackslash ProgramData\textbackslash OGK} và tự phục hồi khi bị tắt) \emph{không được phép} vẽ cửa sổ giao diện lên màn hình người dùng (Session 1+). Vì vậy, phần cưỡng chế chạy ở Service, còn phần hiển thị chạy ở Tray UI quyền người dùng thường, giao tiếp với nhau qua \textbf{Local HTTP IPC (\texttt{127.0.0.1:47891})} có bảo vệ bằng mã bí mật \texttt{ipc\_token.txt}.
+  \item \textbf{Kết hợp song song hai kênh mạng (HTTPS REST + WebSocket):}
+  \begin{itemize}
+    \item \textbf{HTTPS REST} dùng cho các tác vụ có trạng thái bền vững: ghép đôi, nhịp tim 60 giây, đồng bộ chính sách và gửi lô sự kiện khi có mạng trở lại.
+    \item \textbf{WebSocket (\texttt{wss://})} duy trì kết nối hai chiều thường trực để đẩy lệnh khẩn (\texttt{LOCK\_NOW}, \texttt{UNLOCK\_NOW}, \texttt{ADD\_15M}, \texttt{SYNC\_POLICY}, \texttt{PURGE\_CACHE}) xuống máy trẻ trong dưới 5 giây (thực tế chỉ vài chục mili-giây) kèm phản hồi xác nhận \textbf{ACK}.
+  \end{itemize}
+  \item \textbf{Tách biệt quyền giữa Web Phụ huynh và Cổng Trẻ em (\texttt{/child-view}):} Cả hai dùng chung máy chủ HTTPS để phụ huynh điều khiển từ laptop hoặc điện thoại dễ dàng, nhưng tài khoản trẻ (\texttt{child-view}) bị giới hạn ở tầng backend: chỉ được đọc báo cáo, xem quy định/nhật ký và gửi yêu cầu NT3, không bao giờ chỉnh sửa được chính sách.
+\end{enumerate}
+
+% ============================================================================
+% CHƯƠNG 3: KIẾN THỨC MẠNG & BẢO MẬT CỐT LÕI ÁP DỤNG
+% ============================================================================
+\chapter{Kiến thức Mạng và Bảo mật Cốt lõi Áp dụng}
+
+Chương này tóm lược các cơ chế mạng và bảo mật trọng tâm đã học và được nhóm đưa trực tiếp vào mã nguồn OGK.
+
+\section{Tầng phân giải tên miền: DNS Proxy cục bộ (\texttt{127.0.0.1:53})}
+
+\subsection{Vì sao chọn DNS Proxy thay vì các phương án khác?}
+Khi trẻ gõ một địa chỉ website (kể cả HTTPS), bước đầu tiên trước khi mở kết nối TCP/TLS là máy tính phải phân giải tên miền sang địa chỉ IP qua giao thức \textbf{DNS (cổng 53 UDP/TCP)}. Nhóm so sánh 4 cách chặn web phổ biến:
+
+\begin{table}[H]
+  \centering
+  \caption{So sánh 4 phương án kiểm soát truy cập website trên Windows}
+  \small
+  \begin{tabularx}{\textwidth}{L{2.5cm} C{1.9cm} C{2.2cm} C{2.4cm} X}
+    \toprule
+    \textbf{Phương án} & \textbf{Chặn HTTPS} & \textbf{Chặn subdomain} & \textbf{Giữ kín nội dung (NT2)} & \textbf{Đánh giá khi chọn cho OGK} \\
+    \midrule
+    Sửa tệp \texttt{hosts} & Có & Không & Tốt & Không hỗ trợ wildcard, không bật được Popup giải thích NT4. \\
+    \textbf{DNS Proxy cục bộ (Chọn)} & \textbf{Có (tầng tên miền)} & \textbf{Có (mọi cấp con)} & \textbf{Tốt (không giải mã TLS)} & \textbf{Cân bằng tốt nhất:} chặn nhanh ($<2$ ms), hỗ trợ SafeSearch CNAME, chặn DoH canary và gửi sự kiện NT4. \\
+    HTTP(S) Proxy (MITM) & Có & Có & \textbf{Vi phạm NT2} & Phải cài Root CA tự ký để giải mã gói tin HTTPS, dễ lộ mật khẩu/tin nhắn của trẻ. \\
+    Bộ lọc WFP (Kernel) & Có & Hạn chế & Tốt & Cần viết driver C/C++ ở nhân Windows và ký số phức tạp, vượt phạm vi đồ án 6 tuần. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Bốn cơ chế chính bên trong DNS Proxy của OGK}
+Khi OGK-Agent khởi động, dịch vụ tự động chuyển DNS của card mạng Windows về \texttt{127.0.0.1} (và tự động khôi phục lại DNS gốc khi dừng dịch vụ hoặc thu hồi thiết bị để máy trẻ không bị mất mạng). Với mỗi truy vấn gửi tới cổng 53:
+\begin{itemize}
+  \item \textbf{Chặn tên miền và mọi tên miền con:} Khi phụ huynh chặn \texttt{tiktok.com}, các tên miền con như \texttt{www.tiktok.com}, \texttt{m.tiktok.com} đều bị nhận diện và phản hồi ngay mã \textbf{\texttt{NXDOMAIN}} (tên miền không tồn tại), đồng thời đẩy thông báo qua Local IPC sang Tray UI để hiện Popup giải thích lý do (NT4).
+  \item \textbf{Cưỡng chế SafeSearch bằng bản ghi DNS:} Các truy vấn tới \texttt{google.com}, \texttt{bing.com}, \texttt{duckduckgo.com} được ánh xạ sang bản ghi \texttt{CNAME} tìm kiếm an toàn (ví dụ \texttt{forcesafesearch.google.com} $\rightarrow$ \texttt{216.239.38.120}), buộc công cụ tìm kiếm lọc bỏ nội dung không phù hợp mà không cần can thiệp nội dung HTTPS.
+  \item \textbf{Đối phó DNS-over-HTTPS (DoH):} DNS Proxy trả \texttt{NXDOMAIN} cho các tên miền canary (\texttt{use-application-dns.net}, \texttt{mask.icloud.com}...) để báo trình duyệt tự tắt DoH, đồng thời chặn danh sách máy chủ DoH phổ biến (\texttt{dns.google}, \texttt{cloudflare-dns.com}...).
+  \item \textbf{Chặn mạng khi đang ở trạng thái Khóa:} Khi hết giờ, ngoài khung lịch hoặc phụ huynh bấm \textit{Khóa ngay}, DNS Proxy chặn toàn bộ tên miền ngoài danh sách khẩn cấp NT6.
+\end{itemize}
+
+\begin{tcolorbox}[colback=ogkTintWarn, colframe=ogkWarn, boxrule=0.8pt, arc=4pt, title={\textbf{Giới hạn thực tế của tầng DNS và cách giảm thiểu (tư duy phản biện)}}]
+  \small
+  DNS Proxy \textbf{không thể chặn} nếu: (1) trình duyệt đã lưu sẵn DNS Cache hoặc giữ kết nối TCP/QUIC cũ đang mở trước khi phụ huynh mới thêm luật chặn; (2) trẻ bật DoH thủ công bằng IP cố định trong trình duyệt, cài VPN bên thứ ba, hoặc truy cập trực tiếp bằng địa chỉ IP. \\
+  \textbf{Cách giảm thiểu tương xứng trong OGK:} kết hợp \texttt{AppController} chặn phần mềm VPN theo mã băm SHA-256; tắt quyền Administrator của tài khoản trẻ để không tự đổi DNS card mạng hay cài phần mềm; xóa cache bằng \texttt{ipconfig /flushdns} và khuyến nghị tắt Secure DNS trên trình duyệt.
+\end{tcolorbox}
+
+\section{Bảo mật kênh truyền, Toàn vẹn dữ liệu và Xác thực}
+Nhóm áp dụng theo mô hình phòng thủ nhiều lớp ở cả tầng mạng, tầng ứng dụng và tầng lưu trữ:
+
+\begin{table}[H]
+  \centering
+  \caption{Tóm tắt các cơ chế bảo mật đã hiện thực trong OGK}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.05}
+  \begin{tabularx}{\textwidth}{L{3.2cm} L{3.5cm} X}
+    \toprule
+    \textbf{Mục tiêu bảo mật} & \textbf{Kỹ thuật áp dụng} & \textbf{Ý nghĩa thực tế trong hệ thống} \\
+    \midrule
+    Chống nghe lén \& giả mạo máy chủ (MITM) & \textbf{HTTPS TLS 1.2+} + \textbf{Certificate Pinning (SHA-256)} & Mọi API và WebSocket đều mã hóa; Agent so khớp đúng mã băm SHA-256 chứng chỉ Server, sai 1 ký tự là từ chối kết nối. \\
+    \midrule
+    Chống sửa lén chính sách trên đường truyền / đĩa & \textbf{Canonical JSON} + \textbf{HMAC-SHA256} & Server ký toàn bộ cấu hình Policy bằng khóa bí mật thiết bị. Agent chạy hàm \texttt{verify\_policy\_signature()} trước khi nạp; bị sửa 1 byte là từ chối ngay. \\
+    \midrule
+    Bảo vệ tài khoản \& phiên làm việc Web & \textbf{Argon2id}, Cookie \texttt{HttpOnly/Secure/SameSite=Lax}, \textbf{CSRF Token} & Khóa tạm 15 phút nếu sai mật khẩu 5 lần; ngăn JavaScript đánh cắp cookie phiên (XSS) và chặn giả mạo yêu cầu liên trang (CSRF). \\
+    \midrule
+    Chống truy cập chéo gia đình (\textbf{Anti-IDOR}) & Kiểm tra sở hữu ở tầng truy vấn SQLAlchemy & Mọi endpoint nhận \texttt{child\_id} hoặc \texttt{device\_id} đều kiểm tra \texttt{child.parent\_id == current\_user.id} (trả \texttt{403 Forbidden} nếu không thuộc quyền). \\
+    \midrule
+    Định danh thiết bị \& bảo vệ dữ liệu cục bộ & JWT 15p + Refresh Token + \textbf{AES-256-GCM} + \textbf{Windows ACL} & Bí mật thiết bị mã hóa AES-GCM trong DB; thư mục \texttt{C:\textbackslash ProgramData\textbackslash OGK} khóa ACL chỉ \texttt{SYSTEM} và \texttt{Administrators} được ghi. \\
+    \midrule
+    Chống đếm trùng sự kiện khi rớt mạng & \textbf{Idempotency Key} (\texttt{UNIQUE}) & Mỗi sự kiện sinh ra tại Agent mang khóa duy nhất; khi gửi lại theo lô sau khi có mạng, Server tự bỏ qua bản ghi trùng. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Tầng Hệ điều hành Windows: Kiểm soát Ứng dụng và Chống lùi đồng hồ}
+\begin{itemize}
+  \item \textbf{Chặn ứng dụng theo mã băm SHA-256 (\texttt{AppController}):} Quét danh sách tiến trình đang chạy bằng thư viện \texttt{psutil}, tính mã băm SHA-256 của tệp thực thi (có cache theo kích thước và thời gian sửa đổi để nhẹ CPU). Nếu trẻ sao chép \texttt{notepad.exe} và đổi tên thành \texttt{game.exe} để lách luật, mã băm vẫn trùng khớp nên tiến trình vẫn bị đóng và hiện Popup giải thích lý do NT4.
+  \item \textbf{Chống chỉnh lùi đồng hồ hệ thống (\texttt{TimeTracker}):} Thay vì trừ giờ hiện tại của Windows (\texttt{datetime.now()}), Agent đo thời gian sử dụng bằng \textbf{đồng hồ đơn điệu \texttt{time.monotonic()}} (chỉ tăng đều từ lúc khởi động máy). Do đó, dù trẻ chỉnh lùi đồng hồ Windows 3 tiếng thì hạn mức còn lại vẫn giữ nguyên. Đồng thời ở mỗi nhịp tim 60 giây, Server so sánh \texttt{|server\_ts - device\_ts|}: nếu lệch quá 120 giây sẽ tự động ghi cảnh báo \texttt{CLOCK\_SKEW\_DETECTED} vào nhật ký và đồng bộ lại giờ chuẩn.
+  \item \textbf{Đếm thời gian sử dụng thực:} Tự động tạm dừng đếm khi màn hình Windows bị khóa hoặc người dùng không thao tác chuột/phím quá 5 phút (dùng Windows API \texttt{GetLastInputInfo}).
+\end{itemize}
+
+% ============================================================================
+% CHƯƠNG 4: BỐN LUỒNG HOẠT ĐỘNG CỐT LÕI CỦA HỆ THỐNG
+% ============================================================================
+\chapter{Các Luồng Hoạt động Cốt lõi của Hệ thống}
+
+Toàn bộ hoạt động thực tế của OGK được tóm gọn qua 4 luồng chính dưới đây.
+
+\section{Luồng 1: Ghép đôi thiết bị mới (Enrollment \& Certificate Pinning)}
+Đây là bước khởi tạo niềm tin đầu tiên giữa máy chủ và máy trẻ, đồng thời là bước ghi nhận sự đồng ý của phụ huynh theo Nghị định 13/2023.
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[node distance=0.55cm and 0.9cm]
+    \node[mnodeBlue, text width=3.1cm] (s1) {\textbf{1. Phụ huynh}\\Bấm tạo mã ghép đôi 8 ký tự (hạn 10 phút) trên Web};
+    \node[mnodeWarn, text width=3.3cm, right=0.85cm of s1] (s2) {\textbf{2. OGK-Server}\\Sinh mã + in sẵn lệnh kèm \texttt{SHA-256 Cert Pin}};
+    \node[mnodeTeal, text width=3.4cm, right=0.85cm of s2] (s3) {\textbf{3. Máy trẻ (Agent)}\\Kiểm tra Cert Pin; gửi mã 8 ký tự + dấu vân tay máy};
+
+    \node[mnodeWarn, text width=3.4cm, below=0.95cm of s3] (s4) {\textbf{4. OGK-Server}\\Xác thực mã, cấp \texttt{device\_id}, JWT 15p, Refresh Token, \texttt{hmac\_secret}};
+    \node[mnodeTeal, text width=3.3cm, left=0.85cm of s4] (s5) {\textbf{5. Máy trẻ (Agent)}\\Khóa ACL \texttt{ProgramData}, tải \& kiểm tra HMAC Policy};
+    \node[mnodeBlue, text width=3.1cm, left=0.85cm of s5] (s6) {\textbf{6. Hoạt động}\\Bật DNS Proxy, mở WebSocket \& hiện icon Tray UI (NT1)};
+
+    \draw[marr] (s1) -- (s2);
+    \draw[marr] (s2) -- (s3);
+    \draw[marr] (s3) -- (s4);
+    \draw[marr] (s4) -- (s5);
+    \draw[marr] (s5) -- (s6);
+  \end{tikzpicture}
+  \caption{Luồng ghép đôi thiết bị an toàn 6 bước với mã 8 ký tự và Certificate Pinning}
+\end{figure}
+
+\section{Luồng 2: Đường đi gói tin khi lọc Website qua DNS Proxy (\texttt{127.0.0.1:53})}
+Khi trẻ gõ một địa chỉ web trên trình duyệt, truy vấn DNS đi qua thứ tự ưu tiên chặt chẽ gồm 6 mức để bảo đảm an toàn NT6 luôn đứng đầu và không bị nhầm lẫn:
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[node distance=0.55cm and 0.65cm]
+    \node[mnode, text width=2.4cm] (q) {\textbf{Trình duyệt}\\Truy vấn DNS\\(UDP/TCP 53)};
+    \node[mnodeBlue, text width=2.8cm, right=0.6cm of q] (p) {\textbf{DNS Proxy OGK}\\\texttt{127.0.0.1:53}\\Chuẩn hóa tên miền};
+
+    \node[mdec, right=0.75cm of p, text width=1.9cm] (d1) {Thuộc NT6?\\(\texttt{111}, \texttt{olm.vn})};
+    \node[mnodeTeal, right=0.85cm of d1, text width=2.7cm] (allow) {\textbf{CHO PHÉP}\\Chuyển tiếp lên DNS upstream (\texttt{8.8.8.8})};
+
+    \node[mdec, below=0.85cm of d1, text width=2.1cm] (d2) {Bị khóa / DoH /\\Chặn riêng / Nhóm?};
+    \node[mnodeRed, right=0.85cm of d2, text width=2.7cm] (blk) {\textbf{TRẢ \texttt{NXDOMAIN}}\\Gửi lý do qua IPC $\rightarrow$ \textbf{Popup NT4}};
+
+    \node[mdec, below=0.85cm of d2, text width=2.0cm] (d3) {Google / Bing?\\(SafeSearch)};
+    \node[mnodeWarn, right=0.85cm of d3, text width=2.7cm] (ss) {\textbf{ÉP CNAME}\\Trả về IP của \texttt{forcesafesearch}};
+
+    \draw[marr] (q) -- (p);
+    \draw[marr] (p) -- (d1);
+    \draw[marr] (d1) -- node[above, font=\sffamily\scriptsize\bfseries, text=ogkTeal]{Có} (allow);
+    \draw[marr] (d1) -- node[left, font=\sffamily\scriptsize]{Không} (d2);
+    \draw[marr] (d2) -- node[above, font=\sffamily\scriptsize\bfseries, text=ogkDanger]{Có} (blk);
+    \draw[marr] (d2) -- node[left, font=\sffamily\scriptsize]{Không} (d3);
+    \draw[marr] (d3) -- node[above, font=\sffamily\scriptsize\bfseries, text=ogkWarn]{Có} (ss);
+    \draw[mdarr] (d3.south) -- ++(0,-0.32) -| ([xshift=0.45cm]allow.east)
+      node[pos=0.22, below, font=\sffamily\scriptsize]{Ưu tiên mở / Bình thường} -- (allow.east);
+  \end{tikzpicture}
+  \caption{Luồng phân giải và lọc gói tin DNS tại \texttt{127.0.0.1:53} theo thứ tự ưu tiên}
+\end{figure}
+
+\textbf{Thứ tự ưu tiên quyết định trong mã nguồn:}
+\begin{enumerate}
+  \item \textbf{NT6 Miễn chặn vĩnh viễn} (\texttt{111.gov.vn}, \texttt{olm.vn}, \texttt{moet.gov.vn}...) $\rightarrow$ Luôn cho qua.
+  \item \textbf{Chế độ máy đang bị Khóa} (hết giờ / ngoài lịch / phụ huynh bấm Khóa) $\rightarrow$ Chặn toàn bộ web ngoài NT6.
+  \item \textbf{DoH Canary \& DoH Endpoints} $\rightarrow$ Trả \texttt{NXDOMAIN}.
+  \item \textbf{Danh sách ưu tiên mở (\texttt{allowed\_domains})} $\rightarrow$ Cho qua (ưu tiên cao hơn cả luật chặn nhóm; khi phụ huynh bấm Duyệt ``Báo chặn nhầm'', tên miền tự động được đưa vào đây).
+  \item \textbf{Danh sách chặn riêng (\texttt{blocked\_domains})} và \textbf{6 nhóm danh mục} $\rightarrow$ Trả \texttt{NXDOMAIN} + Popup NT4.
+  \item \textbf{Cưỡng chế SafeSearch} $\rightarrow$ Trả bản ghi \texttt{CNAME} tìm kiếm an toàn; các tên miền còn lại chuyển tiếp lên DNS chuẩn (\texttt{8.8.8.8} / \texttt{1.1.1.1}).
+\end{enumerate}
+
+\section{Luồng 3: Lệnh khẩn WebSocket ($<5$s) và Tương tác Xin thêm giờ (NT3)}
+Luồng này thể hiện rõ khả năng điều khiển thời gian thực qua WebSocket kết hợp tương tác hai chiều với trẻ ngay cả khi máy đang bị khóa:
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[node distance=0.55cm and 0.8cm]
+    \node[mnodeBlue, text width=3.1cm] (a1) {\textbf{1. Phụ huynh}\\Bấm \textbf{Khóa ngay} trên Web (\texttt{POST /commands})};
+    \node[mnodeWarn, text width=3.2cm, right=0.8cm of a1] (a2) {\textbf{2. WebSocket Hub}\\Đẩy lệnh \texttt{LOCK\_NOW} qua \texttt{wss://} ($<100$ ms)};
+    \node[mnodeRed, text width=3.5cm, right=0.8cm of a2] (a3) {\textbf{3. Máy trẻ (Agent)}\\Khóa DNS + bật \textbf{Màn hình khóa toàn màn hình} (chặn X/Alt+F4)};
+
+    \node[mnodeTeal, text width=3.5cm, below=0.95cm of a3] (a4) {\textbf{4. Trẻ tương tác (NT3)}\\Gõ lời nhắn \textit{``Xin thêm 15p''} ngay trên Màn hình khóa / \texttt{/child-view}};
+    \node[mnodeBlue, text width=3.2cm, left=0.8cm of a4] (a5) {\textbf{5. Phụ huynh duyệt}\\Thấy rõ tên máy gửi lên, bấm \textbf{Duyệt (+15 phút)}};
+    \node[mnodeTeal, text width=3.1cm, left=0.8cm of a5] (a6) {\textbf{6. Mở khóa tức thì}\\Đẩy \texttt{ADD\_15M} qua \texttt{wss://} $\rightarrow$ Tắt khóa sau $\sim 1.5$s \& cộng giờ};
+
+    \draw[marr] (a1) -- (a2);
+    \draw[marr] (a2) -- (a3);
+    \draw[marr] (a3) -- (a4);
+    \draw[marr] (a4) -- (a5);
+    \draw[marr] (a5) -- (a6);
+  \end{tikzpicture}
+  \caption{Luồng khóa máy tức thời qua WebSocket và trẻ xin thêm giờ hai chiều (NT3)}
+\end{figure}
+
+Bên cạnh \texttt{LOCK\_NOW} và \texttt{ADD\_15M}, kênh WebSocket còn phục vụ các lệnh: \textbf{Mở khóa} (\texttt{UNLOCK\_NOW}), \textbf{Tạm dừng lọc 2h} khi phụ huynh mượn máy (\texttt{PAUSE\_2H}, có nút \textit{Hủy mượn 2h} để bật lại lọc ngay), \textbf{Xóa cache máy trẻ} (\texttt{PURGE\_CACHE}), và \textbf{Thu hồi thiết bị} (\texttt{REVOKED} --- Agent nhận lệnh lập tức khôi phục DNS gốc Windows rồi dừng sạch).
+
+\section{Luồng 4: Cập nhật Chính sách Real-time và Chế độ Ngoại tuyến}
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[node distance=0.55cm and 0.8cm]
+    \node[mnodeBlue, text width=3.3cm] (p1) {\textbf{Đổi luật trên Web}\\Chặn web/app hoặc đổi lịch $7\times 48$};
+    \node[mnodeWarn, text width=3.5cm, right=0.8cm of p1] (p2) {\textbf{Server xử lý}\\Tăng \texttt{version}, ký \textbf{HMAC-SHA256}, ghi \texttt{audit\_logs}};
+    \node[mnodeTeal, text width=3.5cm, right=0.8cm of p2] (p3) {\textbf{Máy trẻ đồng bộ}\\Nhận \texttt{SYNC\_POLICY} qua \texttt{wss://}, kiểm tra HMAC, áp luật mới};
+
+    \node[mnode, text width=11.9cm, below=0.8cm of p2] (off) {
+      \textbf{Khi mất mạng (Chế độ ngoại tuyến):} Agent vẫn áp dụng bình thường bản Policy đã xác thực lưu trong SQLite cục bộ, vẫn đếm giờ bằng \texttt{time.monotonic()}, và lưu tạm các sự kiện vào hàng đợi (\texttt{pending\_events}). Khi có mạng trở lại, Agent gửi lô sự kiện kèm \texttt{idempotency\_key} chống đếm trùng.
+    };
+
+    \draw[marr] (p1) -- (p2);
+    \draw[marr] (p2) -- (p3);
+    \draw[mdarr] (p3.south) -- (p3.south |- off.north);
+  \end{tikzpicture}
+  \caption{Luồng đồng bộ chính sách ký số HMAC-SHA256 và khả năng hoạt động ngoại tuyến}
+\end{figure}
+
+% ============================================================================
+% CHƯƠNG 5: TRIỂN KHAI THỰC TẾ TRÊN MẠNG LAN & GIAO DIỆN SẢN PHẨM
+% ============================================================================
+\chapter{Triển khai Thực tế trên Mạng LAN và Giao diện Sản phẩm}
+
+\section{Mô hình triển khai thực tế trên 2 máy tính trong cùng mạng Wi-Fi}
+Hệ thống đã được nhóm triển khai và chạy thử nghiệm hoàn chỉnh trên 2 máy tính Windows thật kết nối cùng mạng Wi-Fi nội bộ (có thể mở thêm điện thoại phụ huynh cùng truy cập vào địa chỉ máy chủ):
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[node distance=0.7cm and 1.2cm]
+    \node[mnodeBlue, text width=4.9cm, minimum height=2.2cm] (lap1) {
+      \textbf{Laptop 1 --- Server \& Phụ huynh}\\
+      IP LAN: \texttt{192.168.1.3} (TCP \texttt{8443})\\[3pt]
+      $\bullet$ Chạy \texttt{run\_tls\_server.py --port 8443}\\
+      $\bullet$ Mở Web Console Phụ huynh tại\\
+      \texttt{https://192.168.1.3:8443/}
+    };
+    \node[mnodeTeal, text width=5.2cm, minimum height=2.2cm, right=2.7cm of lap1] (lap2) {
+      \textbf{Laptop 2 --- Máy trẻ (Windows)}\\
+      IP LAN: \texttt{192.168.1.11} (DNS \texttt{127.0.0.1})\\[3pt]
+      $\bullet$ Ghép mã 8 ký tự + \texttt{--cert-pin}\\
+      $\bullet$ Chạy \texttt{--foreground --with-tray}\\
+      $\bullet$ Mở \texttt{https://192.168.1.3:8443/child-view}
+    };
+    \draw[marr] ([yshift=0.32cm]lap2.west) -- ([yshift=0.32cm]lap1.east)
+      node[midway, above, font=\sffamily\scriptsize\bfseries]{HTTPS TLS 1.2+};
+    \draw[marr] ([yshift=-0.32cm]lap1.east) -- ([yshift=-0.32cm]lap2.west)
+      node[midway, below, font=\sffamily\scriptsize\bfseries]{WebSocket (\texttt{wss://})};
+  \end{tikzpicture}
+  \caption{Mô hình triển khai thực nghiệm 2 máy tính thật trong mạng LAN}
+\end{figure}
+
+\section{Giao diện thực tế của hệ thống}
+Dưới đây là các màn hình chính chụp trực tiếp từ sản phẩm đang vận hành:
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\textwidth]{figures/dashboard_overview.png}
+  \caption{Web Console Phụ huynh --- Phân hệ Tổng quan, Thanh hạn mức, Biểu đồ \& Top 10 (NT2)}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \begin{minipage}[t]{0.485\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{figures/web_tab2_schedule.png}
+    \caption{Hạn mức ngày, chính sách ngoại tuyến \& ma trận lịch tuần $7\times 48$}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.485\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{figures/web_tab3_catalog_nt6.png}
+    \caption{Quản lý luật chặn/ưu tiên mở (NT4) \& danh sách bảo vệ NT6}
+  \end{minipage}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \begin{minipage}[t]{0.485\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{figures/dashboard_devices.png}
+    \caption{Thiết bị trực tuyến WebSocket, 6 lệnh khẩn \& lịch sử phản hồi ACK}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.485\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{figures/web_tab6_network_security.png}
+    \caption{Bảng giám sát Mạng--Bảo mật: TLS, WS, HMAC-SHA256 \& Cảnh báo M6/NT1}
+  \end{minipage}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\textwidth]{figures/web_child_view.png}
+  \caption{Cổng minh bạch dành cho trẻ (\texttt{/child-view}): Vòng tròn thời gian còn lại, nhận diện máy đang ngồi, đồng hồ 20-20-20 \& 4 tab trực quan}
+\end{figure}
+
+\section{Tổng kết và Phân công nhóm}
+Hệ thống OpenGuard Kids đã hoàn thiện đầy đủ các phân hệ Backend, Windows Agent, Tray UI/Màn hình khóa, Web Console Phụ huynh và Cổng minh bạch cho trẻ, vận hành ổn định trong mạng LAN với toàn bộ bộ kiểm thử tự động vượt qua 100\%.
+
+\begin{table}[H]
+  \centering
+  \caption{Phân công công việc nhóm 03 sinh viên}
+  \small
+  \begin{tabularx}{\textwidth}{L{3.5cm} L{2.8cm} X C{1.7cm}}
+    \toprule
+    \textbf{Thành viên} & \textbf{Phụ trách} & \textbf{Hạng mục thực hiện chính} & \textbf{Đóng góp} \\
+    \midrule
+    \textit{[SV 1 --- MSSV]} & Server \& Bảo mật & FastAPI, SQLite WAL, TLS/Cert Pinning, Auth/Anti-IDOR, WebSocket Hub, HMAC-SHA256, tích hợp hệ thống. & \textit{33.4\%} \\
+    \midrule
+    \textit{[SV 2 --- MSSV]} & Windows Agent & Windows Service, DNS Proxy \texttt{127.0.0.1:53} (SafeSearch, DoH, NT6), App Controller SHA-256, TimeTracker \texttt{monotonic}, LocalStore. & \textit{33.3\%} \\
+    \midrule
+    \textit{[SV 3 --- MSSV]} & Giao diện Web \& Tray UI & Web Console Phụ huynh (6 phân hệ, responsive mobile), Cổng minh bạch Trẻ (\texttt{/child-view}), Tray UI \& Màn hình khóa toàn màn hình. & \textit{33.3\%} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\end{document}
