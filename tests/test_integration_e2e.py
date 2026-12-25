@@ -253,3 +253,51 @@ def test_e2e_5_right_to_erasure_purge_clears_server_and_notifies_agent(client, s
     summary_after = client.get(f"/api/v1/reports/{child1_id}/summary?days=7").json()
     assert summary_after["total_duration_sec"] == 0
     assert summary_after["top_domains"] == []
+
+
+def test_e2e_6_approve_false_positive_auto_unblocks_and_syncs_policy(client, seeded_actors):
+    p1 = login_helper(client, seeded_actors["parent1"].email, seeded_actors["parent1_password"])
+    child1_id = seeded_actors["child1"].id
+    enrolled = enroll_device_helper(client, child1_id, p1["csrf_token"], device_name="E2E-PC-6")
+    dev_headers = {"Authorization": f"Bearer {enrolled['access_token']}"}
+
+    # Verify facebook.com starts in blocked_domains and NOT in allowed_domains
+    pol_before = client.get(f"/api/v1/policy/{child1_id}").json()["policy"]
+    assert any(r["target"] == "facebook.com" for r in pol_before["blocked_domains"])
+    assert not any(r["target"] == "facebook.com" for r in pol_before["allowed_domains"])
+    v_before = pol_before["version"]
+
+    # Child submits false_positive_report for www.facebook.com from device
+    rep = client.post(
+        "/api/v1/requests",
+        json={
+            "request_type": "false_positive_report",
+            "subject": "www.facebook.com",
+            "message": "Con cần mở Facebook xem thông báo lớp học.",
+        },
+        headers=dev_headers,
+    )
+    assert rep.status_code == 201
+    req_id = rep.json()["id"]
+
+    # Connect WS and parent approves -> policy auto-unblocks facebook.com & pushes SYNC_POLICY
+    ws_url = f"/ws/device/{enrolled['device_id']}?token={enrolled['access_token']}"
+    with client.websocket_connect(ws_url) as ws:
+        dec = client.post(
+            f"/api/v1/requests/{req_id}/decision",
+            json={
+                "decision": "approved",
+                "response_message": "Ba mẹ mở tạm Facebook cho con xem bài lớp.",
+            },
+            headers={"X-CSRF-Token": p1["csrf_token"]},
+        )
+        assert dec.status_code == 200
+        ws_msg = ws.receive_json()
+        assert ws_msg["command"] == "SYNC_POLICY"
+        assert ws_msg["payload"]["unblocked_target"] == "facebook.com"
+
+    # Policy version incremented, facebook.com removed from blocked & added to allowed
+    pol_after = client.get(f"/api/v1/policy/{child1_id}").json()["policy"]
+    assert pol_after["version"] == v_before + 1
+    assert not any(r["target"] == "facebook.com" for r in pol_after["blocked_domains"])
+    assert any(r["target"] == "facebook.com" for r in pol_after["allowed_domains"])

@@ -1016,45 +1016,79 @@ function defaultReasonForCategory(category) {
   return meta ? `Thuộc nhóm "${meta.label}" — phụ huynh tạm khóa để giữ tập trung học tập.` : "Tạm khóa theo quy định gia đình (NT4).";
 }
 
+function isDomainInBlockedCategory(domain) {
+  const dom = (domain || "").toLowerCase().replace(/\.$/, "");
+  if (!dom || !state.policy) return false;
+  const blockedCats = new Set(
+    (state.policy.category_rules || []).filter((c) => c.blocked).map((c) => c.category)
+  );
+  if (!blockedCats.size) return false;
+  const parts = dom.split(".");
+  for (let i = 0; i < parts.length; i++) {
+    const cand = parts.slice(i).join(".");
+    const hit = (state.catalog || []).find((x) => x.domain.toLowerCase() === cand);
+    if (hit && blockedCats.has(hit.category)) return true;
+  }
+  return false;
+}
+
 async function quickBlockCatalogDomain(domain, category) {
   if (!state.policy) return;
-  if (isProtectedNT6Domain(domain)) {
-    showToast(`Không thể chặn ${domain} vì thuộc danh sách an toàn NT6.`, true);
+  const domLower = domain.toLowerCase();
+  if (isProtectedNT6Domain(domLower)) {
+    showToast(`Không thể chặn ${domLower} vì thuộc danh sách an toàn NT6.`, true);
     return;
   }
-  if (state.policy.blocked_domains.some((r) => r.target.toLowerCase() === domain.toLowerCase())) {
-    showToast(`${domain} đã có trong danh sách chặn.`);
+  // Remove from allowed_domains so the new block rule is not overridden
+  state.policy.allowed_domains = (state.policy.allowed_domains || []).filter(
+    (r) => r.target.toLowerCase() !== domLower
+  );
+  if (state.policy.blocked_domains.some((r) => r.target.toLowerCase() === domLower)) {
+    showToast(`${domLower} đã có trong danh sách chặn.`);
     return;
   }
   const customQuick = document.getElementById("catalog-quick-reason")?.value.trim() || "";
   const reason = customQuick.length >= 3 ? customQuick : defaultReasonForCategory(category);
   const createdBy = state.user?.full_name || state.user?.email || "Phụ huynh";
-  state.policy.blocked_domains.push({ target: domain.toLowerCase(), reason, created_by: createdBy });
-  await savePolicy(`Chặn tên miền: ${domain}`);
+  state.policy.blocked_domains.push({ target: domLower, reason, created_by: createdBy });
+  await savePolicy(`Chặn tên miền: ${domLower}`);
 }
 
 async function quickAllowCatalogDomain(domain, category) {
   if (!state.policy) return;
+  const domLower = domain.toLowerCase();
   state.policy.blocked_domains = (state.policy.blocked_domains || []).filter(
-    (r) => r.target.toLowerCase() !== domain.toLowerCase()
+    (r) => r.target.toLowerCase() !== domLower
   );
-  if (!state.policy.allowed_domains.some((r) => r.target.toLowerCase() === domain.toLowerCase())) {
+  if (!state.policy.allowed_domains.some((r) => r.target.toLowerCase() === domLower)) {
     const createdBy = state.user?.full_name || state.user?.email || "Phụ huynh";
     state.policy.allowed_domains.push({
-      target: domain.toLowerCase(),
+      target: domLower,
       reason: `Phụ huynh mở ưu tiên phục vụ học tập (${category}).`,
       created_by: createdBy,
     });
   }
-  await savePolicy(`Mở ưu tiên tên miền: ${domain}`);
+  await savePolicy(`Mở ưu tiên tên miền: ${domLower}`);
 }
 
 async function quickUnblockDomain(domain) {
   if (!state.policy) return;
-  const idx = state.policy.blocked_domains.findIndex((r) => r.target.toLowerCase() === domain.toLowerCase());
+  const domLower = domain.toLowerCase();
+  const idx = state.policy.blocked_domains.findIndex((r) => r.target.toLowerCase() === domLower);
   if (idx === -1) return;
   state.policy.blocked_domains.splice(idx, 1);
-  await savePolicy(`Gỡ chặn tên miền: ${domain}`);
+  if (
+    isDomainInBlockedCategory(domLower) &&
+    !state.policy.allowed_domains.some((r) => r.target.toLowerCase() === domLower)
+  ) {
+    const createdBy = state.user?.full_name || state.user?.email || "Phụ huynh";
+    state.policy.allowed_domains.push({
+      target: domLower,
+      reason: "Mở ngoại lệ khi phụ huynh gỡ chặn khỏi danh sách.",
+      created_by: createdBy,
+    });
+  }
+  await savePolicy(`Gỡ chặn tên miền: ${domLower}`);
 }
 
 function renderRuleList(containerId, countId, list, kind, emptyMsg) {
@@ -1098,14 +1132,24 @@ async function addRule(e, kind) {
   if (kind === "blocked_domain") {
     const target = document.getElementById("new-domain-target").value.trim().toLowerCase();
     const reason = document.getElementById("new-domain-reason").value.trim();
-    state.policy.blocked_domains.push({ target, reason, created_by: createdBy });
+    state.policy.allowed_domains = (state.policy.allowed_domains || []).filter(
+      (r) => r.target.toLowerCase() !== target
+    );
+    if (!state.policy.blocked_domains.some((r) => r.target.toLowerCase() === target)) {
+      state.policy.blocked_domains.push({ target, reason, created_by: createdBy });
+    }
     document.getElementById("new-domain-target").value = "";
     document.getElementById("new-domain-reason").value = "";
     await savePolicy(`Chặn tên miền: ${target}`);
   } else if (kind === "allowed_domain") {
     const target = document.getElementById("new-allow-domain-target").value.trim().toLowerCase();
     const reason = document.getElementById("new-allow-domain-reason").value.trim();
-    state.policy.allowed_domains.push({ target, reason, created_by: createdBy });
+    state.policy.blocked_domains = (state.policy.blocked_domains || []).filter(
+      (r) => r.target.toLowerCase() !== target
+    );
+    if (!state.policy.allowed_domains.some((r) => r.target.toLowerCase() === target)) {
+      state.policy.allowed_domains.push({ target, reason, created_by: createdBy });
+    }
     document.getElementById("new-allow-domain-target").value = "";
     document.getElementById("new-allow-domain-reason").value = "";
     await savePolicy(`Mở ưu tiên tên miền: ${target}`);
@@ -1139,6 +1183,20 @@ async function removeRule(kind, index) {
   const [key, label] = map[kind] || [];
   if (!key) return;
   const removed = state.policy[key].splice(index, 1)[0];
+  if (kind === "blocked_domain" && removed?.target) {
+    const domLower = removed.target.toLowerCase();
+    if (
+      isDomainInBlockedCategory(domLower) &&
+      !state.policy.allowed_domains.some((r) => r.target.toLowerCase() === domLower)
+    ) {
+      const createdBy = state.user?.full_name || state.user?.email || "Phụ huynh";
+      state.policy.allowed_domains.push({
+        target: domLower,
+        reason: "Mở ngoại lệ khi phụ huynh gỡ chặn khỏi danh sách.",
+        created_by: createdBy,
+      });
+    }
+  }
   await savePolicy(`${label}: ${removed?.target || ""}`);
 }
 

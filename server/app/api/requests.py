@@ -15,6 +15,9 @@ from typing import List, Optional, Tuple
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
+from contracts.shared_schemas import PolicyConfigPayload, RuleItem, sign_policy_payload
+
+from ..core.config import settings
 from ..core.database import get_db
 from ..core.security import (
     get_authorized_child,
@@ -23,7 +26,17 @@ from ..core.security import (
     get_optional_user_or_device,
     require_parent_csrf,
 )
-from ..models.domain import AuditLog, ChildRequest, Device, Event, User, UserSession, utcnow
+from ..models.domain import (
+    AuditLog,
+    ChildRequest,
+    Device,
+    DomainCategory,
+    Event,
+    Policy,
+    User,
+    UserSession,
+    utcnow,
+)
 from ..schemas.payloads import (
     ChildRequestOut,
     CreateChildRequestPayload,
@@ -32,6 +45,152 @@ from ..schemas.payloads import (
 from .ws import dispatch_device_command
 
 router = APIRouter(prefix="/api/v1/requests", tags=["child requests (NT3)"])
+
+_COMPOUND_TLDS = frozenset({"com.vn", "edu.vn", "gov.vn", "org.vn", "net.vn", "co.uk", "ac.uk"})
+
+
+def _resolve_unblock_domain(
+    subject: str,
+    blocked_targets: set[str],
+    db: Session,
+) -> str:
+    """Resolve a reported host like `www.facebook.com` to its effective domain `facebook.com`."""
+    dom = subject.strip().lower().rstrip(".")
+    parts = dom.split(".")
+    parents = [".".join(parts[i:]) for i in range(len(parts)) if len(parts) - i >= 2]
+    parents = [p for p in parents if p not in _COMPOUND_TLDS]
+
+    # Prefer shortest parent already present in blocked_domains
+    for cand in reversed(parents):
+        if cand in blocked_targets:
+            return cand
+
+    # Next prefer shortest parent present in domain_categories (e.g. zalo.me, facebook.com)
+    if parents:
+        cat_hits = {
+            r[0].strip().lower()
+            for r in db.query(DomainCategory.domain)
+            .filter(DomainCategory.domain.in_(parents))
+            .all()
+        }
+        for cand in reversed(parents):
+            if cand in cat_hits:
+                return cand
+
+    # Fallback: strip common www./m. prefixes
+    for prefix in ("www.", "m."):
+        if dom.startswith(prefix) and len(dom) > len(prefix) + 3:
+            return dom[len(prefix) :]
+    return dom
+
+
+async def _apply_false_positive_unblock(
+    db: Session,
+    req_row: ChildRequest,
+    current_user: User,
+    client_ip: str,
+) -> Optional[str]:
+    """Automatically unblock approved false_positive_report target & sync policy via WS."""
+    policy_row = db.query(Policy).filter(Policy.child_id == req_row.child_id).first()
+    if policy_row is None:
+        return None
+
+    subj = (req_row.subject or "").strip().lower().rstrip(".")
+    if not subj or subj == "daily_quota":
+        return None
+
+    policy_obj = PolicyConfigPayload.model_validate(json.loads(policy_row.config_json))
+    actor_label = current_user.full_name or current_user.email
+    reason_text = (
+        req_row.parent_response.strip()
+        if req_row.parent_response and len(req_row.parent_response.strip()) >= 3
+        else "Phụ huynh duyệt yêu cầu báo chặn nhầm (NT3)."
+    )
+
+    unblocked_target: Optional[str] = None
+    if subj.endswith(".exe"):
+        policy_obj.blocked_apps = [
+            r for r in policy_obj.blocked_apps if r.target.strip().lower() != subj
+        ]
+        if not any(r.target.strip().lower() == subj for r in policy_obj.allowed_apps):
+            policy_obj.allowed_apps.append(
+                RuleItem(target=subj, reason=reason_text, created_by=actor_label)
+            )
+        unblocked_target = subj
+    elif "." in subj:
+        blocked_targets = {r.target.strip().lower().rstrip(".") for r in policy_obj.blocked_domains}
+        base_dom = _resolve_unblock_domain(subj, blocked_targets, db)
+        policy_obj.blocked_domains = [
+            r
+            for r in policy_obj.blocked_domains
+            if not (
+                r.target.strip().lower().rstrip(".") in {subj, base_dom}
+                or subj.endswith("." + r.target.strip().lower().rstrip("."))
+                or r.target.strip().lower().rstrip(".").endswith("." + base_dom)
+            )
+        ]
+        if not any(
+            r.target.strip().lower().rstrip(".") == base_dom for r in policy_obj.allowed_domains
+        ):
+            policy_obj.allowed_domains.append(
+                RuleItem(target=base_dom, reason=reason_text, created_by=actor_label)
+            )
+        unblocked_target = base_dom
+    else:
+        return None
+
+    next_version = policy_row.version + 1
+    policy_obj.version = next_version
+    validated = PolicyConfigPayload.model_validate(policy_obj.model_dump(mode="json"))
+    canonical_json = json.dumps(
+        validated.model_dump(mode="json"),
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+    )
+    signature = sign_policy_payload(validated, settings.policy_hmac_master_key)
+    policy_row.version = next_version
+    policy_row.config_json = canonical_json
+    policy_row.signature = signature
+    policy_row.updated_by_user_id = current_user.id
+    policy_row.updated_at = utcnow()
+
+    db.add(
+        AuditLog(
+            child_id=req_row.child_id,
+            actor_user_id=current_user.id,
+            actor_label=current_user.email,
+            action="POLICY_UPDATED",
+            ip_address=client_ip,
+            new_value_json=json.dumps(
+                {
+                    "version": next_version,
+                    "change_note": f"Tự động mở khóa từ duyệt báo chặn nhầm (NT3): {unblocked_target}",
+                    "unblocked_target": unblocked_target,
+                },
+                ensure_ascii=False,
+            ),
+        )
+    )
+    db.commit()
+
+    devices = (
+        db.query(Device)
+        .filter(Device.child_id == req_row.child_id, Device.revoked_at.is_(None))
+        .all()
+    )
+    for dev in devices:
+        await dispatch_device_command(
+            db=db,
+            device_id=dev.id,
+            child_id=req_row.child_id,
+            command_name="SYNC_POLICY",
+            payload={"version": next_version, "unblocked_target": unblocked_target},
+            issued_by=current_user.email,
+            actor_user_id=current_user.id,
+            ip_address=client_ip,
+        )
+    return unblocked_target
 
 
 def _to_out(row: ChildRequest) -> ChildRequestOut:
@@ -214,5 +373,12 @@ async def decide_child_request(
                 )
             )
         db.commit()
+    elif body.decision.value == "approved" and req_row.request_type == "false_positive_report":
+        await _apply_false_positive_unblock(
+            db=db,
+            req_row=req_row,
+            current_user=current_user,
+            client_ip=get_client_ip(request),
+        )
 
     return _to_out(req_row)
