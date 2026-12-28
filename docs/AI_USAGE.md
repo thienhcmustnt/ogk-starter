@@ -23,5 +23,10 @@ Tài liệu này khai báo minh bạch việc nhóm 03 sinh viên sử dụng c�
 
 ---
 
-## 3. Cam kết trách nhiệm cá nhân
+## 3. Nhật ký tương tác chi tiết (50 lượt tiêu biểu)
+Xem đầy đủ 50 lượt trao đổi kỹ thuật, học tập và gỡ lỗi thực tế trên 2 máy tính LAN (trích xuất trực tiếp từ lịch sử làm việc thật từ `26/11/2026` đến `28/12/2026`) tại tệp: **[AI_INTERACTION_LOG.md](AI_INTERACTION_LOG.md)**.
+
+---
+
+## 4. Cam kết trách nhiệm cá nhân
 Cả 03 thành viên đều nắm rõ toàn bộ kiến trúc hệ thống, mã nguồn thuộc phần phụ trách của mình và sẵn sàng giải thích, sửa mã trực tiếp cũng như bảo vệ các quyết định kỹ thuật trước giảng viên trong buổi vấn đáp cá nhân.
