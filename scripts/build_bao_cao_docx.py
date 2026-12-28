@@ -540,7 +540,7 @@ class OGKReportBuilder:
         sp.paragraph_format.space_after = Pt(28)
 
         # Student & Instructor Metadata Table (borderless clean)
-        meta = self.doc.add_table(rows=7, cols=2)
+        meta = self.doc.add_table(rows=8, cols=2)
         meta.alignment = WD_TABLE_ALIGNMENT.CENTER
         meta.autofit = False
         meta_rows = [
@@ -551,6 +551,7 @@ class OGKReportBuilder:
             ("Thành viên 3 (UI/QA):", "[Họ tên SV 3] — MSSV: [MSSV 3] (Web Dashboard, Child View, Tray UI)"),
             ("Nền tảng & Công nghệ:", "Windows 10/11 (x64) · Python 3.11+ · FastAPI · SQLite WAL · WebSocket"),
             ("Kho mã nguồn GitHub:", "https://github.com/thienhcmustnt/ogk-starter"),
+            ("Video demo (YouTube):", "[Dán link YouTube video thuyết trình có hình sinh viên tại đây]"),
         ]
         for idx, (k, v) in enumerate(meta_rows):
             row = meta.rows[idx]
@@ -578,7 +579,7 @@ class OGKReportBuilder:
             rv.font.color.rgb = RGB_TEXT
 
         sp2 = self.doc.add_paragraph()
-        sp2.paragraph_format.space_after = Pt(46)
+        sp2.paragraph_format.space_after = Pt(24)
         _center_line("THÀNH PHỐ HỒ CHÍ MINH — NĂM 2026", 12.5, bold=True, color=RGB_NAVY, space_after=0)
 
         # Start Section 2 (Main Document without page border, with binding margins & headers/footers)
@@ -653,7 +654,7 @@ class OGKReportBuilder:
         )
 
 
-def build_report() -> None:
+def build_report(out_path: Path | None = None) -> None:
     bench = {}
     if BENCH_PATH.exists():
         bench = json.loads(BENCH_PATH.read_text(encoding="utf-8"))
@@ -834,48 +835,50 @@ def build_report() -> None:
     )
 
     # ========================================================================
-    # CHƯƠNG 3: THIẾT KẾ VÀ HIỆN THỰC CHI TIẾT 3 PHÂN HỆ
+    # CHƯƠNG 3: THIẾT KẾ VÀ HIỆN THỰC HỆ THỐNG
     # ========================================================================
-    b.chapter(3, "Thiết kế và Hiện thực Hệ thống (Ý chính 3 phân hệ)")
+    b.chapter(3, "Thiết kế và Hiện thực Hệ thống")
 
     b.h2("3.1. Phân hệ Máy chủ điều phối (OGK-Server — FastAPI)")
     b.p(
-        "Chạy qua `server/run_tls_server.py --port 8443` trên **HTTPS TLS 1.2+** (tự sinh chứng chỉ X.509 theo IP LAN và chuỗi **SHA-256 Cert Pin**), gồm 5 nhóm nghiệp vụ cốt lõi:"
+        "OGK-Server được xây dựng bằng **FastAPI + Uvicorn** và chạy qua lệnh `server/run_tls_server.py --port 8443`. Thay vì truyền dữ liệu dạng văn bản rõ qua HTTP, máy chủ tự sinh chứng chỉ **HTTPS (TLS 1.2+)** gắn đúng địa chỉ IP LAN hiện tại và in sẵn mã **SHA-256 Certificate Pin** để máy trẻ ghim chứng chỉ, tránh bị giả mạo máy chủ trong cùng mạng Wi-Fi."
     )
-    b.bullet("**Xác thực & Chống IDOR (`auth.py`):** Băm mật khẩu **Argon2id**, Cookie `HttpOnly` + `X-CSRF-Token`, khóa 15 phút sau 5 lần sai và kiểm tra quyền sở hữu gia đình ở mọi API (`403 Forbidden`).")
-    b.bullet("**Ký chính sách HMAC-SHA256 (`policy.py`):** Chuẩn hóa Policy bằng **Canonical JSON** và ký bằng `hmac_secret` riêng từng máy (lưu mã hóa **AES-256-GCM**).")
-    b.bullet("**WebSocket Hub & ACK (`ws.py`):** Duy trì kết nối `wss://` theo `device_id`, đẩy lệnh khẩn `< 5s` và ghi nhận thời gian phản hồi **ACK** (mili-giây).")
-    b.bullet("**Nhịp tim 60s & Cảnh báo (`heartbeat.py`):** Đối chiếu `server_ts` phát hiện chỉnh đồng hồ lệch `> 120s` (M6) và giám sát trạng thái biểu tượng Tray (NT1).")
-    b.bullet("**Tự động xử lý NT3 & Dọn dữ liệu (`requests.py`, `retention.py`):** Duyệt *Xin thêm giờ* tự đẩy `ADD_15M` (+15/30/45p); duyệt *Báo chặn nhầm* tự mở khóa tên miền gốc + đẩy `SYNC_POLICY`; tự xóa dữ liệu quá **90 ngày**.")
+    b.bullet("**Xác thực & Chống truy cập chéo gia đình (IDOR):** Mật khẩu của phụ huynh được băm bằng **Argon2id** để chống dò mật khẩu ngay cả khi lộ cơ sở dữ liệu; phiên web dùng Cookie `HttpOnly` kèm `X-CSRF-Token` và tự khóa tạm 15 phút sau 5 lần đăng nhập sai. Mọi API truy vấn dữ liệu trẻ đều kiểm tra trực tiếp quyền sở hữu gia đình (`get_authorized_child`), trả ngay `403 Forbidden` nếu tài khoản nhà này cố sửa ID xem báo cáo nhà khác.")
+    b.bullet("**Ký toàn vẹn chính sách (HMAC-SHA256):** Để máy trẻ biết chắc file cấu hình không bị chỉnh sửa lén trên đường truyền hay trong ổ đĩa cục bộ, Server sắp xếp toàn bộ chính sách theo chuẩn **Canonical JSON** (bảo đảm hai đầu luôn ra cùng một chuỗi JSON duy nhất) rồi ký bằng `hmac_secret` riêng của từng máy (khóa này lưu trong DB ở dạng mã hóa **AES-256-GCM**).")
+    b.bullet("**Kênh lệnh khẩn WebSocket & Theo dõi ACK:** Do nhịp tim HTTP chỉ gửi mỗi 60 giây, các lệnh gấp như khóa máy hay mở khóa cần kênh truyền tức thời. `WebSocketHub` duy trì kết nối `wss://` hai chiều theo từng `device_id`, đẩy lệnh xuống trong chưa tới 1 giây và nhận lại gói **ACK** từ Agent để đo độ trễ mili-giây thực tế.")
+    b.bullet("**Phát hiện gian lận giờ & Giám sát minh bạch (NT1):** Mỗi 60 giây Agent gửi nhịp tim kèm giờ hệ thống `device_ts` và trạng thái biểu tượng Tray. Nếu giờ máy trẻ lệch quá **120 giây** so với `server_ts`, Server ghi cảnh báo `CLOCK_SKEW_DETECTED`; nếu biểu tượng Tray bị ẩn (`tray_visible = false`), Server lập tức phát cảnh báo đỏ lên Web để ngăn lạm dụng theo dõi lén.")
+    b.bullet("**Xử lý tự động yêu cầu trẻ (NT3) & Dọn dữ liệu 90 ngày:** Khi phụ huynh duyệt *Xin thêm giờ*, Server tự đẩy `ADD_15M` (+15/30/45 phút) và cộng dồn vào hạn mức ngày; khi duyệt *Báo trang bị chặn nhầm*, Server tự chuẩn hóa tên miền gốc, đưa vào `allowed_domains` (ưu tiên cao hơn luật chặn nhóm) và đẩy `SYNC_POLICY`. Tác vụ nền `retention.py` định kỳ xóa dữ liệu quá **90 ngày** theo Nghị định 13/2023.")
 
     b.h2("3.2. Phân hệ Tác tử máy trẻ (OGK-Agent — Windows Service & Tray UI)")
 
     b.h3("3.2.1. Máy chủ DNS Proxy cục bộ 127.0.0.1:53 (dns_proxy.py)")
-    b.p("Nhóm chọn **DNS Proxy cục bộ** để chặn theo tên miền/subdomain mà không giải mã HTTPS (đảm bảo NT2):")
+    b.p(
+        "Để chặn website trên Windows mà vẫn giữ trọn quyền riêng tư NT2 (không đọc nội dung trang hay tin nhắn), nhóm so sánh 4 cách làm phổ biến và chọn **DNS Proxy cục bộ** vì vừa chặn được HTTPS lẫn mọi subdomain, vừa không cần giải mã TLS:"
+    )
     b.table(
-        "Bảng 3.1: So sánh nhanh 4 phương án kiểm soát truy cập website trên Windows",
-        ["Phương án", "Chặn HTTPS / Subdomain", "Đảm bảo NT2", "Đánh giá lựa chọn"],
+        "Bảng 3.1: So sánh 4 phương án kiểm soát truy cập website trên Windows",
+        ["Phương án", "Chặn HTTPS / Subdomain", "Đảm bảo NT2", "Lý do chọn / không chọn"],
         [
-            ["Sửa tệp `hosts`", "Có / Không", "Tốt", "Không chặn được subdomain, DoH và không hiện Popup NT4."],
-            ["**DNS Proxy cục bộ (Chọn)**", "**Có / Mọi cấp**", "**Tốt**", "**Tối ưu:** trễ ~1–2 ms, hỗ trợ SafeSearch CNAME, chặn DoH & hiện Popup NT4."],
-            ["HTTP(S) Proxy (MITM)", "Có / Có", "**Vi phạm**", "Giải mã TLS bằng Root CA tự ký, rủi ro lộ dữ liệu riêng tư."],
-            ["Bộ lọc WFP (Kernel)", "Có / Hạn chế", "Tốt", "Cần driver C/C++ nhân Windows & chữ ký EV, vượt phạm vi đồ án."],
+            ["Sửa tệp `hosts`", "Có / Không", "Tốt", "Không chặn được wildcard subdomain, không chặn DoH và không bật được Popup giải thích NT4."],
+            ["**DNS Proxy cục bộ (Chọn)**", "**Có / Mọi cấp**", "**Tốt**", "**Cân bằng nhất:** chỉ lọc ở tầng phân giải tên miền (~1–2 ms), ép được SafeSearch CNAME, chặn DoH và hiện Popup NT4."],
+            ["HTTP(S) Proxy (MITM)", "Có / Có", "**Vi phạm**", "Phải cài Root CA tự ký để giải mã toàn bộ lưu lượng HTTPS, có nguy cơ lộ mật khẩu và tin nhắn riêng tư của trẻ."],
+            ["Bộ lọc WFP (Kernel)", "Có / Hạn chế", "Tốt", "Đòi hỏi viết driver C/C++ ở nhân Windows và chữ ký số EV phức tạp, vượt phạm vi đồ án 6 tuần."],
         ],
-        col_widths_cm=[3.6, 3.0, 2.2, 7.2],
+        col_widths_cm=[3.5, 2.9, 2.1, 7.5],
         font_size=9.3,
     )
-    b.bullet("**Chuyển hướng & Khôi phục an toàn:** Tự trỏ DNS card mạng sang `127.0.0.1` / `::1` khi chạy và tự trả về **DHCP** khi dừng (`Ctrl+C`) hoặc thu hồi máy (`REVOKED`).")
-    b.bullet("**Đánh giá 6 bậc ưu tiên:** (1) Miễn chặn NT6 → (2) Khóa web ngoài NT6 khi máy đang khóa → (3) Chặn DoH Canary & Endpoint → (4) Ưu tiên mở `allowed_domains` → (5) Chặn theo danh sách & 6 nhóm → (6) Ép **SafeSearch CNAME** hoặc chuyển tiếp `8.8.8.8`.")
+    b.bullet("**Tự trỏ DNS và tự trả về DHCP an toàn:** Khi khởi chạy, Agent chuyển DNS của card mạng đang hoạt động về `127.0.0.1` / `::1`. Nhóm đăng ký bắt tín hiệu thoát `SetConsoleCtrlHandler` để khi tắt Agent (`Ctrl+C`) hoặc khi phụ huynh thu hồi máy (`REVOKED`), hệ thống **tự khôi phục DNS về DHCP**, tránh lỗi mất mạng trên máy trẻ sau khi gỡ.")
+    b.bullet("**Nguyên tắc đánh giá 6 bậc ưu tiên:** Mọi truy vấn cổng 53 được xét theo thứ tự chặt chẽ: *(1) Danh sách an toàn NT6* luôn đi qua trước tiên (không thể bị chặn nhầm) → *(2) Khóa web toàn cục* nếu máy đang ở trạng thái khóa → *(3) Chặn DoH Canary & Endpoint* (`use-application-dns.net`, `dns.google`...) để buộc trình duyệt dùng DNS cục bộ → *(4) Danh sách ưu tiên mở `allowed_domains`* → *(5) Danh sách chặn riêng & 6 nhóm danh mục* → *(6) Ép **SafeSearch CNAME*** (`google.com` → `forcesafesearch.google.com`) hoặc chuyển tiếp lên `8.8.8.8` / `1.1.1.1`.")
 
-    b.h3("3.2.2. Các mô-đun cốt lõi còn lại trên máy trẻ")
-    b.bullet("**Kiểm soát ứng dụng (`app_controller.py`):** Quét tiến trình mỗi 2 giây bằng `psutil`, so khớp đồng thời **tên `.exe` và mã băm SHA-256** (chống đổi tên file), đóng ứng dụng bị chặn và bắn Popup giải thích NT4.")
-    b.bullet("**Quản lý thời gian (`time_tracker.py`):** Đo bằng **`time.monotonic()`** neo theo `server_ts` (chống chỉnh lùi giờ), tự dừng khi khóa máy/rảnh `> 5p`, cảnh báo 10–5–1 phút, ân hạn 60s, hỗ trợ `LOCK_NOW`, `UNLOCK_NOW`, `ADD_15M` (mở tạm cả ngoài lịch 7×48) và `PAUSE_2H` (hủy sớm được).")
-    b.bullet("**Kho đệm ngoại tuyến (`local_store.py`):** Lưu Policy đã xác thực HMAC và hàng đợi sự kiện tại `C:\\ProgramData\\OGK\\agent_cache.db` (khóa Windows ACL chỉ `SYSTEM/Admin` ghi). Quá 7 ngày mất mạng áp dụng `fail_open_with_education_only`.")
-    b.bullet("**Tray UI & Màn hình khóa (`main_tray.py`):** Hiện biểu tượng thường trực + nhịp tim IPC 10s (NT1). Khi khóa sẽ phủ **Màn hình khóa toàn màn hình** (chặn nút `X`, `Alt+F4`, `Esc`, cập nhật mỗi 1.5s), tích hợp sẵn nút **Xin thêm 15 phút (NT3)** và **Tổng đài 111 (NT6)**.")
+    b.h3("3.2.2. Kiểm soát ứng dụng, Thời gian sử dụng và Giao diện minh bạch")
+    b.bullet("**Chặn ứng dụng theo mã băm SHA-256 (`app_controller.py`):** Nếu chỉ chặn theo tên tiến trình thì trẻ có thể chép file `.exe` ra chỗ khác rồi đổi tên để qua mặt. Do đó, Agent quét tiến trình mỗi 2 giây bằng `psutil`, tính **SHA-256** nội dung tệp thực thi (có cache theo kích thước và thời điểm sửa file để nhẹ CPU) rồi so khớp đồng thời cả tên lẫn mã băm trước khi đóng tiến trình và báo Popup giải thích NT4.")
+    b.bullet("**Đếm giờ đơn điệu chống chỉnh đồng hồ (`time_tracker.py`):** Nhóm không lấy hiệu giờ hệ thống Windows để tính thời gian chơi vì trẻ chỉnh lùi đồng hồ sẽ kéo dài được hạn mức. Thay vào đó, Agent đếm bằng đồng hồ tăng dần **`time.monotonic()`** kết hợp neo theo giờ chuẩn `server_ts`, tự dừng khi khóa máy hoặc không có thao tác chuột/phím quá 5 phút, nhắc trước 10–5–1 phút và cho **60 giây ân hạn** lưu bài tập. Lệnh `ADD_15M` và `UNLOCK_NOW` được thiết kế ưu tiên mở tạm ngay cả khi đang ngoài khung lịch 7×48; còn `PAUSE_2H` giúp phụ huynh mượn máy và có thể hủy sớm bất cứ lúc nào.")
+    b.bullet("**Bộ đệm ngoại tuyến & Lựa chọn nhân văn (`local_store.py`):** Chính sách đã xác thực HMAC và hàng đợi sự kiện lưu tại `C:\\ProgramData\\OGK\\agent_cache.db`, khóa quyền Windows ACL chỉ cho `SYSTEM` và `Administrators` ghi. Nếu mất mạng quá 7 ngày, nhóm chọn chế độ **`fail_open_with_education_only`** (mở nhóm giáo dục, vẫn giữ chặn mạng xã hội) thay vì khóa trắng máy, để trẻ vẫn học được bài khi mất kết nối dài ngày.")
+    b.bullet("**Tray UI & Màn hình khóa toàn màn hình (`main_tray.py`):** Biểu tượng khay hệ thống luôn hiện (NT1) và gửi nhịp tim IPC mỗi 10 giây sang Service. Khi khóa máy, thay vì gọi lệnh khóa Windows (`Win+L`) dễ làm laptop đời mới ngủ Modern Standby gây ngắt Wi-Fi và mất kết nối WebSocket, nhóm tự dựng **Màn hình khóa toàn màn hình** chặn nút `X`/`Alt+F4`/`Esc` (tự kiểm tra mỗi 1.5 giây), gắn sẵn nút **Xin thêm 15 phút (NT3)** và **Tổng đài 111 (NT6)**, đồng thời tự mở ngay khi phụ huynh duyệt.")
 
     b.h2("3.3. Phân hệ Giao diện Web (Dashboard Phụ huynh & Cổng Trẻ em)")
-    b.bullet("**Web Console Phụ huynh (6 phân hệ, hỗ trợ điện thoại):** *(1) Tổng quan* (KPI, tiến độ hạn mức cộng phút thưởng, biểu đồ, Top 10, xuất CSV/PDF, xóa dữ liệu); *(2) Hạn mức & Lịch 7×48* (chọn nhanh `3p–120p`, SafeSearch/DoH, lưới kéo-thả); *(3) Bộ lọc Web/App* (6 nhóm, kho 220+ tên miền, luật chặn/mở NT4 & danh sách NT6); *(4) Thiết bị & Lệnh khẩn* (Modal ghép đôi 3 bước, 6 nút WebSocket + nút hủy mượn 2h, lịch sử ACK); *(5) Yêu cầu NT3 & Nhật ký NT2/NT5*; *(6) Giám sát Mạng & Bảo mật* (TLS, WS, cảnh báo M6/NT1, HMAC).")
-    b.bullet("**Cổng minh bạch Trẻ em (`/child-view`):** Giao diện thân thiện học sinh tiểu học gồm **vòng tròn thời gian còn lại** (cộng phút thưởng), thẻ **“Máy tính em đang dùng”** (tự gắn `device_id` khi xin giờ) và **4 tab**: *Hôm nay & Đồng hồ 20-20-20*, *Xin thêm giờ (NT3)*, *Quy định & Nhật ký (NT4/NT5)*, *Quyền riêng tư & Tổng đài 111*.")
+    b.bullet("**Web Console Phụ huynh (6 phân hệ, dùng tốt trên điện thoại):** *(1) Tổng quan & Báo cáo* xem KPI, thanh tiến độ hạn mức cộng dồn phút thưởng, biểu đồ 1/7/30 ngày, Top 10 web/app, xuất CSV/PDF và nút xóa sạch dữ liệu; *(2) Hạn mức & Lịch 7×48* chọn nhanh hạn mức (`3p–120p`), bật SafeSearch/DoH và kéo-thả khung giờ tuần; *(3) Bộ lọc Web/App* quản lý 6 nhóm danh mục, kho 220+ tên miền an toàn, luật chặn/ưu tiên mở kèm lý do NT4 và bảng bảo vệ NT6; *(4) Thiết bị & Lệnh khẩn* gồm Modal ghép đôi 3 bước, 6 nút điều khiển WebSocket (có nút hủy mượn 2h) và bảng lịch sử ACK; *(5) Yêu cầu NT3 & Nhật ký* duyệt xin giờ/báo chặn nhầm có hiện rõ tên máy gửi; *(6) Giám sát Mạng & Bảo mật* theo dõi TLS, WebSocket, cảnh báo M6/NT1 và chữ ký HMAC.")
+    b.bullet("**Cổng minh bạch Trẻ em (`/child-view`):** Thiết kế riêng cho học sinh tiểu học dễ nhìn, đặt **vòng tròn đồng hồ thời gian còn lại** (có cộng phút ba mẹ thưởng) ở trung tâm, tự nhận diện đúng máy trẻ đang ngồi qua tham số `?device=` từ Tray UI để gửi yêu cầu không bị nhầm máy, và chia gọn thành **4 tab**: *Hôm nay & Đồng hồ nghỉ mắt 20-20-20*, *Xin thêm giờ (NT3)*, *Quy định & Nhật ký thay đổi luật (NT4/NT5)*, và *Quyền riêng tư & Tổng đài 111*.")
 
     # ========================================================================
     # CHƯƠNG 4: CÁC LUỒNG HOẠT ĐỘNG CỐT LÕI, BẢO MẬT & PHÂN TÍCH ĐƯỜNG VÒNG
@@ -886,75 +889,81 @@ def build_report() -> None:
     b.figure(
         FIG_DIR / "docx_fig-2.png",
         "Hình 4.1: Luồng ghép đôi thiết bị mới 6 bước với mã 8 ký tự, Certificate Pinning và khóa ACL",
-        width_cm=15.0,
+        width_cm=14.8,
     )
     b.p(
-        "Phụ huynh tạo mã 8 ký tự (hạn 10 phút, dùng 1 lần — xác nhận đồng ý theo Nghị định 13/2023). Máy trẻ đối chiếu đúng **SHA-256 Cert Pin** của Server để chống giả mạo LAN, đổi mã lấy JWT + `hmac_secret`, khóa quyền ACL `ProgramData\\OGK` rồi kết nối WebSocket và bật icon Tray (NT1)."
+        "Luồng ghép đôi giải quyết hai bài toán cùng lúc: xác nhận sự đồng ý của phụ huynh theo Nghị định 13/2023 và chống nghe lén trong mạng LAN. Phụ huynh tạo mã 8 ký tự (chỉ dùng 1 lần trong 10 phút) rồi nhập lên máy trẻ. Trước khi gửi mã, Agent tự đối chiếu **SHA-256 Cert Pin** của chứng chỉ máy chủ để chắc chắn không kết nối nhầm Server giả; sau khi xác thực xong, Agent lưu JWT cùng khóa `hmac_secret`, khóa quyền thư mục `ProgramData\\OGK` rồi mới kích hoạt DNS Proxy, WebSocket và icon Tray."
     )
 
     b.h2("4.2. Luồng 2 — Đường đi gói tin DNS và Lọc Website tại 127.0.0.1:53")
     b.figure(
         FIG_DIR / "docx_fig-3.png",
         "Hình 4.2: Đường đi gói tin DNS và thứ tự ưu tiên 6 bậc tại DNS Proxy 127.0.0.1:53",
-        width_cm=15.0,
+        width_cm=14.8,
     )
     b.p(
-        "Mọi truy vấn DNS cổng 53 đều đi qua 6 bước kiểm tra theo thứ tự: **miễn chặn NT6** được ưu tiên cao nhất; tên miền bị chặn hoặc DoH trả `NXDOMAIN` trong ~1–2 ms kèm Popup NT4; các trang tìm kiếm được ép `CNAME` sang **SafeSearch** trước khi chuyển tiếp lên `8.8.8.8`."
+        "Khi trình duyệt gõ một địa chỉ web, yêu cầu phân giải tên miền (UDP/TCP cổng 53) đi vào `DNSProxyServer` cục bộ trước khi ra Internet. Điểm quan trọng của luồng này là **danh sách an toàn NT6** luôn được kiểm tra đầu tiên để bảo đảm trẻ không bao giờ mất quyền truy cập tổng đài 111 hay cổng học tập. Với tên miền bị chặn hoặc tên miền DoH, Proxy trả ngay `NXDOMAIN` trong ~1–2 ms và gửi thông báo qua Local IPC để Tray UI bật Popup giải thích lý do (NT4); với các trang tìm kiếm như Google/Bing, Proxy trả bản ghi `CNAME` cưỡng chế **SafeSearch** mà vẫn giữ nguyên kết nối HTTPS gốc."
     )
 
     b.h2("4.3. Luồng 3 — Lệnh khẩn WebSocket (< 5s) và Tương tác Xin thêm giờ (NT3)")
     b.figure(
         FIG_DIR / "docx_fig-4.png",
         "Hình 4.3: Luồng khóa máy toàn màn hình qua WebSocket và trẻ xin thêm giờ hai chiều (NT3)",
-        width_cm=15.0,
+        width_cm=14.8,
     )
     b.p(
-        "Phụ huynh bấm **Khóa ngay** trên Web → Server đẩy `LOCK_NOW` qua WebSocket (`< 100 ms`) → máy trẻ khóa DNS và phủ Màn hình khóa toàn màn hình. Trẻ có thể gửi *Xin thêm 15 phút* trực tiếp từ màn hình khóa; khi phụ huynh duyệt, lệnh `ADD_15M` đẩy xuống mở máy ngay sau ~1.5 giây."
+        "Luồng này cho thấy cách hệ thống kết hợp điều khiển tức thời với cơ chế đối thoại hai chiều (NT3). Khi phụ huynh bấm **Khóa ngay**, Server đẩy gói `LOCK_NOW` qua kết nối `wss://` đang mở sẵn (thực tế mất vài chục mili-giây) thay vì chờ chu kỳ nhịp tim 60 giây; máy trẻ lập tức chặn web ngoài NT6 và bật Màn hình khóa toàn màn hình. Thay vì bị khóa cứng hoàn toàn, trẻ có thể gõ lời nhắn *Xin thêm 15 phút* ngay trên màn hình khóa; khi phụ huynh duyệt trên Web, lệnh `ADD_15M` đẩy ngược xuống mở khóa tự động chỉ sau ~1.5 giây."
     )
 
     b.h2("4.4. Luồng 4 — Cập nhật Chính sách Real-time và Chế độ Ngoại tuyến")
     b.figure(
         FIG_DIR / "docx_fig-5.png",
         "Hình 4.4: Luồng đồng bộ chính sách ký số HMAC-SHA256 và cơ chế chịu lỗi ngoại tuyến",
-        width_cm=15.0,
+        width_cm=14.8,
     )
     b.p(
-        "Mỗi khi phụ huynh sửa luật, Server tăng phiên bản, ký **HMAC-SHA256** và đẩy `SYNC_POLICY` để máy trẻ cập nhật tức thì. Nếu mất mạng, Agent vẫn lọc web và đếm giờ từ bản đệm SQLite cục bộ, rồi gửi bù sự kiện có khóa chống trùng `idempotency_key` khi có mạng lại."
+        "Mỗi khi phụ huynh thêm trang chặn hay sửa lịch 7×48, Server tăng số phiên bản Policy, ký lại **HMAC-SHA256** và bắn `SYNC_POLICY` qua WebSocket để Agent tải về, kiểm tra chữ ký hợp lệ rồi áp dụng ngay. Trường hợp mạng Wi-Fi bị ngắt hoặc máy chủ tắt, Agent không bị tê liệt mà tiếp tục dùng bản Policy đã xác thực lưu trong SQLite cục bộ để lọc web và đếm giờ bình thường; mọi sự kiện phát sinh được xếp vào hàng đợi có khóa chống trùng **`idempotency_key`** để khi có mạng lại sẽ đồng bộ lên Server chính xác, không bị cộng lặp thời gian."
     )
 
-    b.h2("4.5. Tóm tắt Mô hình Bảo mật STRIDE")
+    b.h2("4.5. Mô hình Bảo mật STRIDE (Tóm tắt 8 mối đe dọa trọng tâm)")
+    b.p(
+        "Nhóm áp dụng mô hình **STRIDE** để tự rà soát các điểm yếu an ninh mạng của kiến trúc Client–Server, đồng thời bổ sung nhóm đe dọa **lạm dụng theo dõi lén (Stalkerware)** nhằm giữ đúng triết lý minh bạch của đề tài:"
+    )
     b.table(
-        "Bảng 4.1: Tóm tắt 8 mối đe dọa STRIDE trọng tâm và cơ chế phòng thủ của OGK",
-        ["Loại STRIDE", "Nguy cơ chính", "Biện pháp phòng thủ đã cài đặt"],
+        "Bảng 4.1: Tóm tắt 8 mối đe dọa STRIDE trọng tâm và biện pháp phòng thủ trong OGK",
+        ["Loại STRIDE", "Nguy cơ thực tế", "Cách OGK phòng thủ"],
         [
-            ["Spoofing", "Dựng Server giả trong LAN (MITM)", "HTTPS TLS 1.2+ kèm **SHA-256 Certificate Pinning**."],
-            ["Tampering (Dữ liệu)", "Sửa tệp đệm `agent_cache.db`", "Ký **HMAC-SHA256** (Canonical JSON) + khóa Windows ACL."],
-            ["Tampering (Đồng hồ)", "Chỉnh lùi giờ Windows để kéo dài quota", "Đếm bằng **`time.monotonic()`** + đối chiếu `server_ts` (60s)."],
-            ["Repudiation", "Sửa luật lén không dấu vết", "Ghi toàn bộ vào `audit_logs` công khai cho trẻ xem (NT5)."],
-            ["Info Disclosure (IDOR)", "Xem trộm báo cáo gia đình khác", "Kiểm tra quyền sở hữu SQLAlchemy ở mọi endpoint (`403`)."],
-            ["Info Disclosure (Riêng tư)", "Lộ nội dung tin nhắn, mật khẩu của trẻ", "Lược đồ NT2 7 trường, không giải mã HTTPS, AES-256-GCM, xóa 90 ngày."],
-            ["Denial of Service", "Brute-force đăng nhập / spam sự kiện", "Rate limit IP, khóa 15p sau 5 lần sai, chống trùng `idempotency_key`."],
-            ["Abuse (Stalkerware)", "Lạm dụng theo dõi lén / tắt Tray UI", "Không có chế độ ẩn; mất Tray `> 30s` Service tự dừng & báo đỏ (NT1)."],
+            ["Spoofing (Giả mạo)", "Kẻ tấn công dựng Server giả trong LAN (MITM).", "Bắt buộc HTTPS TLS 1.2+ kèm **SHA-256 Certificate Pinning**."],
+            ["Tampering (Dữ liệu)", "Sửa tay tệp đệm `agent_cache.db` để tắt lọc.", "Ký chính sách **HMAC-SHA256** (Canonical JSON) + khóa Windows ACL."],
+            ["Tampering (Đồng hồ)", "Chỉnh lùi đồng hồ Windows để ăn gian thời lượng.", "Đếm giờ bằng **`time.monotonic()`** + đối chiếu `server_ts` mỗi 60s."],
+            ["Repudiation (Chối bỏ)", "Thay đổi luật lén không để lại dấu vết.", "Mọi thay đổi đều ghi `audit_logs` (ai, khi nào, IP) công khai cho trẻ xem."],
+            ["Info Disclosure (IDOR)", "Phụ huynh nhà này sửa ID xem báo cáo nhà khác.", "Kiểm tra quyền sở hữu ở tầng truy vấn SQLAlchemy, trả `403 Forbidden`."],
+            ["Info Disclosure (Riêng tư)", "Lộ nội dung tin nhắn, URL đầy đủ hay mật khẩu.", "Khóa cứng lược đồ NT2 7 trường, không giải mã HTTPS, AES-256-GCM, xóa sau 90 ngày."],
+            ["Denial of Service", "Dò mật khẩu hàng loạt hoặc gửi lặp sự kiện.", "Rate limit IP, khóa 15 phút sau 5 lần sai, chống trùng bằng `idempotency_key`."],
+            ["Abuse (Stalkerware)", "Cài lén theo dõi người lớn hoặc tắt biểu tượng Tray.", "Không có chế độ ẩn; mất nhịp tim Tray `> 30s` Service tự dừng & báo đỏ (NT1)."],
         ],
-        col_widths_cm=[3.4, 5.1, 7.5],
+        col_widths_cm=[3.5, 5.1, 7.4],
         font_size=9.2,
     )
 
-    b.h2("4.6. Phân tích Đường vòng (Bypass — M3) & Giới hạn kỹ thuật")
+    b.h2("4.6. Phân tích Đường vòng (Bypass Analysis — M3) & Giới hạn kỹ thuật")
+    b.p(
+        "Để đánh giá trung thực hiệu quả kỹ thuật, nhóm tự thử nghiệm các cách vượt rào phổ biến trên máy Windows nhằm phân định rõ kỹ thuật nào đã chặn triệt để và giới hạn nào thuộc bản chất tầng ứng dụng/DNS:"
+    )
     b.table(
-        "Bảng 4.2: Kết quả thử nghiệm 8 kỹ thuật vượt rào phổ biến trên Windows",
-        ["Kỹ thuật vượt rào", "Kết quả thực tế", "Cơ chế xử lý / Giới hạn chấp nhận"],
+        "Bảng 4.2: Kết quả tự thử nghiệm 8 kỹ thuật vượt rào phổ biến trên Windows",
+        ["Kỹ thuật vượt rào", "Kết quả thử nghiệm", "Cơ chế đối phó & Giới hạn kỹ thuật"],
         [
-            ["1. Đổi tên `.exe` (`notepad` → `game.exe`)", "**Chặn 100%** (~2s)", "Đối chiếu mã băm **SHA-256** nội dung file thực thi."],
-            ["2. Chỉnh lùi đồng hồ Windows 3 giờ", "**Vô hiệu hóa**", "Đếm bằng `time.monotonic()` + cảnh báo `CLOCK_SKEW`."],
-            ["3. Truy cập subdomain (`www.tiktok.com`)", "**Chặn 100%** (~1–2 ms)", "Kiểm tra đồng thời tên miền gốc và mọi cấp tên miền con."],
-            ["4. Bật DNS-over-HTTPS (DoH)", "**Chặn 5/5 canary/endpoint**", "Trả `NXDOMAIN` cho DoH canary; giới hạn nếu trình duyệt dùng IP DoH cứng."],
-            ["5. Giữ sẵn tab / cache DNS cũ", "Tồn tại vài phút hết TTL", "Đặc trưng tầng DNS; khắc phục bằng `flushdns` / đóng mở lại trình duyệt."],
-            ["6. Đổi DNS card mạng sang `8.8.8.8`", "Standard User bị chặn", "Yêu cầu triển khai chuẩn: tài khoản trẻ không có quyền Administrator."],
-            ["7. Dùng VPN / Proxy / gõ IP trực tiếp", "Vượt được tầng DNS", "Chặn ứng dụng VPN theo SHA-256; hướng mở rộng dùng bộ lọc WFP."],
-            ["8. Tắt Tray UI / Safe Mode / USB Boot", "Tắt Tray → báo đỏ NT1", "Chống stalkerware (không rootkit); Safe Mode thuộc phạm vi BIOS/HĐH."],
+            ["1. Đổi tên `.exe` (`notepad` → `game.exe`)", "**Chặn 100%** (~2 giây)", "Chặn bằng mã băm **SHA-256** nội dung file thực thi, không phụ thuộc tên file."],
+            ["2. Chỉnh lùi đồng hồ Windows 3 giờ", "**Vô hiệu hóa hoàn toàn**", "Đếm giờ bằng `time.monotonic()` + Server phát hiện lệch giờ ghi `CLOCK_SKEW`."],
+            ["3. Truy cập subdomain (`www.tiktok.com`)", "**Chặn 100%** (~1–2 ms)", "Tách chuỗi kiểm tra đồng thời tên miền gốc và mọi cấp tên miền con."],
+            ["4. Bật DNS-over-HTTPS (DoH) trên trình duyệt", "**Chặn 5/5 canary/endpoint**", "Trả `NXDOMAIN` cho DoH canary để trình duyệt hạ về DNS chuẩn; hạn chế nếu trình duyệt dùng IP DoH cứng."],
+            ["5. Giữ sẵn tab / cache DNS cũ trước lúc chặn", "Còn chạy vài phút tới hết TTL", "Đặc trưng cố hữu của lọc tầng DNS; xử lý bằng `ipconfig /flushdns` và đóng/mở lại trình duyệt."],
+            ["6. Đổi thủ công DNS card mạng sang `8.8.8.8`", "Tài khoản thường bị từ chối", "Yêu cầu triển khai chuẩn: tài khoản Windows của trẻ là Standard User (không phải Admin)."],
+            ["7. Dùng VPN / Proxy hoặc gõ IP trực tiếp", "Đi vòng qua tầng DNS Proxy", "Chặn ứng dụng VPN qua SHA-256 và hạn chế quyền cài phần mềm; hướng mở rộng dùng bộ lọc WFP."],
+            ["8. Tắt Tray UI / Khởi động Safe Mode", "Tắt Tray → dừng & báo đỏ NT1", "Chủ đích chống biến thành stalkerware (không cài rootkit); Safe Mode/USB Boot thuộc phạm vi BIOS/HĐH."],
         ],
-        col_widths_cm=[4.8, 3.6, 7.6],
+        col_widths_cm=[4.5, 3.6, 7.9],
         font_size=9.2,
     )
 
@@ -1079,10 +1088,16 @@ def build_report() -> None:
     b.bullet("[5] OWASP Foundation (2021), *Application Security Verification Standard (ASVS) 4.0.3*.")
     b.bullet("[6] Microsoft Learn Documentation, *Windows Services & Session 0 Isolation Architecture*.")
 
-    OUT_DOCX.parent.mkdir(parents=True, exist_ok=True)
-    b.doc.save(str(OUT_DOCX))
-    print(f"[SUCCESS] Generated {OUT_DOCX} ({OUT_DOCX.stat().st_size:,} bytes)")
+    target = out_path or OUT_DOCX
+    target.parent.mkdir(parents=True, exist_ok=True)
+    b.doc.save(str(target))
+    print(f"[SUCCESS] Generated {target} ({target.stat().st_size:,} bytes)")
 
 
 if __name__ == "__main__":
-    build_report()
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--out", type=Path, default=None, help="Optional custom output .docx path")
+    cli_args = parser.parse_args()
+    build_report(cli_args.out)
