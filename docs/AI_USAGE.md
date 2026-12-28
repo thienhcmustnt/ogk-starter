@@ -23,8 +23,8 @@ Tài liệu này khai báo minh bạch việc nhóm 03 sinh viên sử dụng c�
 
 ---
 
-## 3. Nhật ký tương tác chi tiết (50 lượt tiêu biểu)
-Xem đầy đủ 50 lượt trao đổi kỹ thuật, học tập và gỡ lỗi thực tế trên 2 máy tính LAN (trích xuất trực tiếp từ lịch sử làm việc thật từ `26/11/2026` đến `28/12/2026`) tại tệp: **[AI_INTERACTION_LOG.md](AI_INTERACTION_LOG.md)**.
+## 3. Nhật ký tương tác chi tiết (50 lượt triển khai + 10 chủ đề tự kiểm chứng Mạng máy tính)
+Xem đầy đủ 50 lượt trao đổi kỹ thuật, học tập và gỡ lỗi thực tế trên 2 máy tính LAN cùng 10 chủ đề rà soát chuyên sâu kiến thức Mạng máy tính trước bảo vệ (ghi nhận từ lịch sử làm việc thật từ `26/11/2026` đến `28/12/2026`) tại tệp: **[AI_INTERACTION_LOG.md](AI_INTERACTION_LOG.md)**.
 
 ---
 

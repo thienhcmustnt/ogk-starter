@@ -1,6 +1,6 @@
 """
 Generate publication-grade Word document: docs/NhatKySuDungAI.docx
-Reads docs/AI_INTERACTION_LOG.md directly (single source of truth — 50 verified real entries)
+Reads docs/AI_INTERACTION_LOG.md directly (single source of truth — 50 implementation turns + 10 Computer Networks deep-dive verification topics)
 and applies consistent HCMUS academic styling matching docs/BaoCao.docx.
 """
 from __future__ import annotations
@@ -142,10 +142,10 @@ def build_ai_log_docx(out_path: Path | None = None) -> None:
     meta.autofit = False
     meta_rows = [
         ("Nhóm thực hiện:", "[Điền Họ tên & MSSV 03 thành viên]"),
-        ("Thời gian ghi nhận:", "26/11/2026 – 28/12/2026 (trích từ 105 lượt trao đổi thật, chọn lọc 50 lượt tiêu biểu)"),
+        ("Thời gian ghi nhận:", "26/11/2026 – 28/12/2026 (50 lượt triển khai–gỡ lỗi tiêu biểu + 10 chủ đề tự kiểm chứng Mạng máy tính ngày 28/12)"),
         ("Công cụ AI sử dụng:", "Antigravity (AI Coding & Architecture Assistant)"),
         ("Kho mã nguồn & Tài liệu:", "https://github.com/thienhcmustnt/ogk-starter  (xem thêm docs/AI_USAGE.md)"),
-        ("Cam kết trung thực:", "100% các mốc thời gian, tình huống gỡ lỗi và câu hỏi được trích xuất trực tiếp từ lịch sử làm việc thật."),
+        ("Cam kết trung thực:", "100% các mốc thời gian, tình huống gỡ lỗi và phiên rà soát lý thuyết mạng được ghi nhận từ lịch sử làm việc thật."),
     ]
     for i, (k, v) in enumerate(meta_rows):
         row = meta.rows[i]
