@@ -2,21 +2,30 @@
 
 > **Triết lý thiết kế bắt buộc:** *"Công cụ đồng hành, không phải phần mềm theo dõi lén"* — tuân thủ tuyệt đối 6 nguyên tắc minh bạch **NT1–NT6** và Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân của trẻ em.
 
+- **Môn học:** Mạng máy tính — Khoa Công nghệ Thông tin, ĐH Khoa học Tự nhiên, ĐHQG-HCM
+- **Giảng viên hướng dẫn:** ThS. Đỗ Hoàng Cường
+- **Nhóm thực hiện (03 sinh viên):**
+  - **Nguyễn Long Thiên** (`25122089`) — Leader: Server, Giao thức, Bảo mật
+  - **Huỳnh Hoàng Nguyên** (`25122081`) — Agent: Windows Service, DNS Proxy, App/Time
+  - **Phan Chấn Viễn** (`25122093`) — UI/QA: Web Dashboard, Child View, Tray UI
+- **Video Demo (YouTube):** https://www.youtube.com/watch?v=Bd9Jxhi2_I0&feature=youtu.be
+
 ---
 
 ## 1. Cấu trúc Monorepo (Đã tích hợp hoàn chỉnh 3 phân hệ)
 
 ```text
-ogk-project/
+ogk-starter/
 ├── contracts/               # API Contract, Local IPC Contract & Shared Pydantic Schemas (HMAC-SHA256, NT2, NT6)
-├── data/                    # 220+ tên miền an toàn (6 nhóm + DoH + 50 test domains) & Policy mặc định 6-11 tuổi
+├── data/                    # 236 tên miền an toàn (6 nhóm + DoH + NT6) & Policy mặc định 6-11 tuổi
 ├── server/                  # FastAPI Backend, SQLite WAL, Auth/Security, WebSocket, Reports, TLS Cert Generator
 ├── agent/
 │   ├── service/             # Windows Service (LocalSystem), DNS Proxy 127.0.0.1:53, App SHA-256, TimeTracker, LocalStore, IPC
-│   └── tray_ui/             # Windows Tray UI minh bạch (pystray + tkinter popup NT4, Xin thêm giờ NT3, NT1/NT6)
-├── dashboard/               # Web Dashboard Phụ huynh (mobile responsive) & Góc minh bạch Trẻ (/child-view)
-├── docs/                    # PRIVACY.md, THREATMODEL.md, TEAM_GUIDE.md, AI_USAGE.md
-└── tests/                   # 110+ bài kiểm thử tự động pytest (Unit Tests + Full Cross-Module Integration Tests)
+│   └── tray_ui/             # Windows Tray UI minh bạch (pystray + tkinter popup NT4, Màn hình khóa toàn màn hình + NT3)
+├── dashboard/               # Web Dashboard Phụ huynh (6 phân hệ, mobile responsive) & Góc minh bạch Trẻ (/child-view)
+├── scripts/                 # benchmark_m4_m5.py & run_full_live_verification.py (10 kịch bản socket thật)
+├── docs/                    # BaoCao.docx, NhatKySuDungAI.docx, THREATMODEL.md, PRIVACY.md, AI_USAGE.md, AI_INTERACTION_LOG.md
+└── tests/                   # 116 bài kiểm thử tự động pytest (Unit Tests + Full Cross-Module Integration Tests)
 ```
 
 ---

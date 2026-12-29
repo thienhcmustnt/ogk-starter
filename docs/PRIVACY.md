@@ -1,5 +1,9 @@
 # Chính sách Quyền riêng tư & Tối thiểu hóa Dữ liệu (PRIVACY.md)
 
+- **Đề tài:** Xây dựng Ứng dụng Hỗ trợ Quản lý Việc sử dụng Máy tính của Trẻ em (**OpenGuard Kids — OGK**)
+- **Giảng viên hướng dẫn:** ThS. Đỗ Hoàng Cường
+- **Nhóm thực hiện:** Nguyễn Long Thiên (`25122089`) · Huỳnh Hoàng Nguyên (`25122081`) · Phan Chấn Viễn (`25122093`)
+
 Tài liệu này cụ thể hóa **Nguyên tắc NT2 (Tối thiểu dữ liệu)**, **NT5 (Minh bạch hai chiều)** và **Nghị định 13/2023/NĐ-CP** về bảo vệ dữ liệu cá nhân của trẻ em trong hệ thống OGK.
 
 ---

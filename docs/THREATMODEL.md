@@ -1,5 +1,9 @@
 # Mô hình Mối đe dọa & Checklist Bảo mật (THREATMODEL.md)
 
+- **Đề tài:** Xây dựng Ứng dụng Hỗ trợ Quản lý Việc sử dụng Máy tính của Trẻ em (**OpenGuard Kids — OGK**)
+- **Giảng viên hướng dẫn:** ThS. Đỗ Hoàng Cường
+- **Nhóm thực hiện:** Nguyễn Long Thiên (`25122089`) · Huỳnh Hoàng Nguyên (`25122081`) · Phan Chấn Viễn (`25122093`)
+
 Tài liệu phân tích **STRIDE** tối thiểu 8 mối đe dọa trọng yếu (bao gồm kịch bản *chính trẻ là người tấn công* và *lạm dụng làm stalkerware*) cùng kiểm chứng OWASP ASVS cấp cơ bản cho hệ thống OGK.
 
 ## 1. Phạm vi sử dụng hợp pháp (Anti-Abuse Statement)
